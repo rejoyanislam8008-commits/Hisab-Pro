@@ -10,7 +10,8 @@ def prepare(site: Path, android: Path) -> Path:
     android = android.resolve()
     if not (site / 'index.html').is_file():
         raise ValueError('Build the website first: index.html is missing')
-    dest = android / 'app' / 'src' / 'main' / 'assets' / 'app'
+    # AssetsPathHandler removes the '/app/' URL prefix, so load from assets/ root.
+    dest = android / 'app' / 'src' / 'main' / 'assets'
     if dest.exists():
         shutil.rmtree(dest)
     shutil.copytree(site, dest)
