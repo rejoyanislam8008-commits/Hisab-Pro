@@ -1,4 +1,3 @@
-
 name: Hisab Pro - Manual APK and Website
 
 # No automatic triggers: ZIP upload / commit does NOT start this workflow.
@@ -70,8 +69,10 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android build tools
-        uses: android-actions/setup-android@v3
+      - name: Install Android build tools (supported SDK packages only)
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'platform-tools'
 
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
