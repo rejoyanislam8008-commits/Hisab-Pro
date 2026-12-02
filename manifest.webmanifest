@@ -1,0 +1,16 @@
+{
+  "name": "Hisab Pro - Smart Finance Manager",
+  "short_name": "Hisab Pro",
+  "lang": "bn",
+  "description": "দৈনন্দিন হিসাব, বেতন ও হাজিরার স্মার্ট অ্যাপ",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#03161c",
+  "theme_color": "#03161c",
+  "icons": [
+    { "src": "./assets/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any maskable" },
+    { "src": "./assets/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any maskable" },
+    { "src": "./assets/app-icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any" }
+  ]
+}
