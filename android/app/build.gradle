@@ -10,8 +10,13 @@ android {
         applicationId 'com.hisabpro.finance'
         minSdk 23
         targetSdk 35
-        versionCode (System.getenv('HISAB_VERSION_CODE') ?: '1').toInteger()
-        versionName '1.0.' + versionCode
+        // Read the GitHub Actions run number safely; use 1 for local builds.
+        def rawVersionCode = System.getenv('HISAB_VERSION_CODE')
+        def safeVersionCode = (rawVersionCode != null && rawVersionCode.matches('[0-9]+'))
+                ? Integer.parseInt(rawVersionCode)
+                : 1
+        versionCode = safeVersionCode
+        versionName = "1.0.${safeVersionCode}"
     }
 
     signingConfigs {
