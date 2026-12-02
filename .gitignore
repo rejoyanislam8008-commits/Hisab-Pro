@@ -1,0 +1,12 @@
+/dist/
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/src/main/assets/app/
+/android/local.properties
+/apk-output/
+*.jks
+*.keystore
+*.pyc
+__pycache__/
+.DS_Store
