@@ -79,7 +79,7 @@
     salaryAdjustments:[],debtPayments:[],savingMovements:[],
     budgets:{},categoryBudgets:{},
     wallets:[{id:DEFAULT_WALLET_ID,name:'নগদ টাকা',openingBalance:0,kind:'cash'}],
-    transfers:[],familyMembers:[],recurringRules:[],remittances:[],dashboardPrefs:{compact:true,order:['wallets','cashflow','budget','shortcuts','recent'],hidden:[]}
+    transfers:[],familyMembers:[],recurringRules:[],remittances:[],jobs:[],salaryAdvances:[],dashboardPrefs:{compact:true,order:['wallets','cashflow','budget','shortcuts','recent'],hidden:[]}
   });
   const validate = data => {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('ফাইলের তথ্য সঠিক নয়');
@@ -89,7 +89,7 @@
     p.currency=CURRENCIES.includes(p.currency)?p.currency:'SAR';
     p.dailyWage=asAmount(p.dailyWage);p.workHours=Math.max(.5,asAmount(p.workHours)||9);p.otMultiplier=Math.max(1,asAmount(p.otMultiplier)||1.5);p.monthlyBudget=asAmount(p.monthlyBudget);
     const arr=k=>Array.isArray(data[k])?data[k].slice(0,5000):[];
-    const attendance=arr('attendance').filter(x=>x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && STATUS_NAME[x.status]).map(x=>({id:String(x.id||nextId()),date:x.date,status:x.status,hours:asAmount(x.hours),overtime:asAmount(x.overtime),note:String(x.note||'').slice(0,250),wageOverride:asAmount(x.wageOverride)}));
+    const attendance=arr('attendance').filter(x=>x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && STATUS_NAME[x.status]).map(x=>({id:String(x.id||nextId()),date:x.date,status:x.status,hours:asAmount(x.hours),overtime:asAmount(x.overtime),note:String(x.note||'').slice(0,250),wageOverride:asAmount(x.wageOverride),jobId:String(x.jobId||'').slice(0,90)}));
     const transactions=arr('transactions').filter(x=>x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && TYPE_NAME[x.type]).map(x=>({id:String(x.id||nextId()),date:x.date,type:x.type,category:String(x.category||'অন্যান্য').slice(0,50),amount:asAmount(x.amount),note:String(x.note||'').slice(0,250),method:String(x.method||'cash').slice(0,40),party:String(x.party||'').slice(0,80),reference:String(x.reference||'').slice(0,80),walletId:String(x.walletId||DEFAULT_WALLET_ID).slice(0,90),transferId:String(x.transferId||'').slice(0,90),marketItems:Array.isArray(x.marketItems)?x.marketItems.slice(0,50).filter(y=>y&&String(y.name||'').trim()).map(y=>({name:String(y.name).slice(0,65),qty:asAmount(y.qty),price:asAmount(y.price)})):[]}));
     const debts=arr('debts').filter(x=>x && x.name).map(x=>({id:String(x.id||nextId()),name:String(x.name).slice(0,80),direction:x.direction==='lent'?'lent':'borrowed',total:asAmount(x.total),paid:asAmount(x.paid),dueDate:/^\d{4}-\d{2}-\d{2}$/.test(x.dueDate||'')?x.dueDate:'',note:String(x.note||'').slice(0,250),installmentAmount:asAmount(x.installmentAmount),installmentDay:Math.max(1,Math.min(31,Math.floor(number(x.installmentDay,1))))}));
     const bills=arr('bills').filter(x=>x && x.name).map(x=>({id:String(x.id||nextId()),name:String(x.name).slice(0,80),amount:asAmount(x.amount),dueDay:Math.max(1,Math.min(31,Math.floor(number(x.dueDay,1)))),category:String(x.category||'বিল').slice(0,60),paidMonths:Array.isArray(x.paidMonths)?x.paidMonths.filter(y=>/^\d{4}-\d{2}$/.test(y)).slice(-120):[]}));
@@ -105,6 +105,8 @@
       familyMembers:arr('familyMembers').filter(x=>x&&x.name).map(x=>({id:String(x.id||nextId()).slice(0,90),name:String(x.name).slice(0,65),relation:String(x.relation||'পরিবার').slice(0,50)})),
       recurringRules:arr('recurringRules').filter(x=>x&&x.title).map(x=>({id:String(x.id||nextId()).slice(0,90),title:String(x.title).slice(0,90),amount:asAmount(x.amount),day:Math.max(1,Math.min(31,Math.floor(number(x.day,1)))),category:String(x.category||'বিল').slice(0,50),walletId:String(x.walletId||DEFAULT_WALLET_ID).slice(0,90),enabled:x.enabled!==false,note:String(x.note||'').slice(0,180)})),
       remittances:arr('remittances').filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)).map(x=>({id:String(x.id||nextId()).slice(0,90),date:x.date,recipient:String(x.recipient||'').slice(0,80),amount:asAmount(x.amount),fee:asAmount(x.fee),rate:asAmount(x.rate),received:asAmount(x.received),walletId:String(x.walletId||DEFAULT_WALLET_ID).slice(0,90),txId:String(x.txId||'').slice(0,90),note:String(x.note||'').slice(0,180)})),
+      jobs:arr('jobs').filter(x=>x&&x.name).map(x=>({id:String(x.id||nextId()).slice(0,90),name:String(x.name).slice(0,90),dailyWage:asAmount(x.dailyWage),workHours:Math.max(.5,Math.min(24,asAmount(x.workHours)||9)),otMultiplier:Math.max(1,Math.min(5,asAmount(x.otMultiplier)||1.5)),active:x.active!==false})),
+      salaryAdvances:arr('salaryAdvances').filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)).map(x=>({id:String(x.id||nextId()).slice(0,90),jobId:String(x.jobId||'').slice(0,90),date:x.date,amount:asAmount(x.amount),note:String(x.note||'').slice(0,180)})),
       dashboardPrefs:(()=>{const d=data.dashboardPrefs&&typeof data.dashboardPrefs==='object'?data.dashboardPrefs:{};return {compact:!!d.compact,order:Array.isArray(d.order)?[...new Set(d.order.filter(x=>['wallets','cashflow','budget','shortcuts','recent'].includes(x)))]:['wallets','cashflow','budget','shortcuts','recent'],hidden:Array.isArray(d.hidden)?d.hidden.filter(x=>['wallets','cashflow','budget','shortcuts','recent'].includes(x)):[]};})()
     };
   };
@@ -126,8 +128,10 @@
     const leave=entries.filter(x=>x.status==='leave').length;
     const hours=entries.reduce((s,x)=>s+((x.status==='present'||x.status==='half')?x.hours:0),0);
     const overtime=entries.reduce((s,x)=>s+((x.status==='present'||x.status==='half')?x.overtime:0),0);
-    const wage=entries.reduce((sum,x)=>sum+((x.status==='present'||x.status==='half')?((x.wageOverride>0?x.wageOverride:state.profile.dailyWage)*(x.status==='half'?.5:1)):0),0);
-    const overtimePay=entries.reduce((sum,x)=>sum+((x.status==='present'||x.status==='half')?x.overtime*((x.wageOverride>0?x.wageOverride:state.profile.dailyWage)/Math.max(.5,state.profile.workHours))*state.profile.otMultiplier:0),0);
+    const jobFor=x=>(state.jobs||[]).find(j=>j.id===x.jobId);
+    const wageFor=x=>x.wageOverride>0?x.wageOverride:(jobFor(x)?.dailyWage??state.profile.dailyWage);
+    const wage=entries.reduce((sum,x)=>sum+((x.status==='present'||x.status==='half')?(wageFor(x)*(x.status==='half'?.5:1)):0),0);
+    const overtimePay=entries.reduce((sum,x)=>sum+((x.status==='present'||x.status==='half')?x.overtime*(wageFor(x)/Math.max(.5,jobFor(x)?.workHours??state.profile.workHours))*(jobFor(x)?.otMultiplier??state.profile.otMultiplier):0),0);
     const adjustments=(state.salaryAdjustments||[]).filter(x=>monthOf(x.date)===m);
     const bonus=adjustments.filter(x=>x.type==='bonus').reduce((a,b)=>a+b.amount,0);
     const deduction=adjustments.filter(x=>x.type==='deduction').reduce((a,b)=>a+b.amount,0);
@@ -190,7 +194,7 @@
     const renderers={home:renderHome,attendance:renderAttendance,ledger:renderLedger,reports:renderReports,more:renderMore,debts:renderDebts,bills:renderBills,goals:renderGoals,budget:renderBudget,calculator:renderCalculator,settings:renderSettings};
     $('#app-main').innerHTML=(renderers[ui.view]||renderHome)();
     $('#bottom-nav').innerHTML=navMarkup();
-    const n=notifyCount();$('#notification-icon').innerHTML=icon('bell',26);$('#settings-icon').innerHTML=icon('settings',26);$('#notification-badge').textContent=n;$('#notification-badge').hidden=n===0;if(window.HisabProV11?.onRender)window.HisabProV11.onRender();if(window.HisabProV12?.onRender)window.HisabProV12.onRender();if(window.HisabProV121?.onRender)window.HisabProV121.onRender();if(window.HisabProV122?.onRender)window.HisabProV122.onRender();if(window.HisabProV13?.onRender)window.HisabProV13.onRender();if(window.HisabProV131?.onRender)window.HisabProV131.onRender();if(window.HisabProV132?.onRender)window.HisabProV132.onRender();
+    const n=notifyCount();$('#notification-icon').innerHTML=icon('bell',26);$('#settings-icon').innerHTML=icon('settings',26);$('#notification-badge').textContent=n;$('#notification-badge').hidden=n===0;if(window.HisabProV11?.onRender)window.HisabProV11.onRender();if(window.HisabProV12?.onRender)window.HisabProV12.onRender();if(window.HisabProV121?.onRender)window.HisabProV121.onRender();if(window.HisabProV122?.onRender)window.HisabProV122.onRender();if(window.HisabProV13?.onRender)window.HisabProV13.onRender();if(window.HisabProV131?.onRender)window.HisabProV131.onRender();if(window.HisabProV132?.onRender)window.HisabProV132.onRender();if(window.HisabProV14?.onRender)window.HisabProV14.onRender();
   }
   const field = (name,label,input,full=false) => `<div class="field ${full?'full':''}"><label for="form-${name}">${label}</label>${input.replace(' id="',` id="form-`)}</div>`;
   const inp = (name,type,value,attrs='') => `<input id="${name}" name="${name}" type="${type}" value="${esc(value)}" ${attrs}>`;
@@ -210,8 +214,8 @@
       html=field('type','হিসাবের ধরন',select('type',Object.entries(TYPE_NAME),type),true)+field('amount',`টাকার পরিমাণ (${currency()})`,inp('amount','number',tx?.amount??'',`min="0.01" step="0.01" placeholder="0" required`))+field('date','তারিখ',inp('date','date',tx?.date||todayDate(),'required'))+field('category','খাত / বিভাগ',select('category',[...new Set(Object.values(CATEGORIES).flat().concat(tx?.category||[]))].map(x=>[x,x]),tx?.category||CATEGORIES[type][0]),true)+field('method','পেমেন্ট পদ্ধতি',select('method',[['cash','নগদ'],['bank','ব্যাংক'],['card','কার্ড'],['mobile','মোবাইল ওয়ালেট'],['other','অন্যান্য']],tx?.method||'cash'))+field('walletId','যে ওয়ালেটে টাকা আসবে/যাবে',select('walletId',state.wallets.map(w=>[w.id,w.name]),tx?.walletId||DEFAULT_WALLET_ID),true)+field('party','কার সাথে লেনদেন',inp('party','text',tx?.party||'','maxlength="80" placeholder="ঐচ্ছিক"'))+field('reference','রেফারেন্স / রসিদ নম্বর',inp('reference','text',tx?.reference||'','maxlength="80" placeholder="ঐচ্ছিক"'),true)+noteField(tx?.note||'');
     }
     else if(kind==='attendance'){
-      const date=extra.date||todayDate();const att=state.attendance.find(x=>x.date===date);title=att?'হাজিরা সম্পাদনা':'হাজিরা যোগ করুন';id=att?.id||'';
-      html=field('date','তারিখ',inp('date','date',att?.date||date,'required'))+field('status','হাজিরার অবস্থা',select('status',Object.entries(STATUS_NAME),att?.status||'present'))+field('hours','কাজের ঘণ্টা',inp('hours','number',att?.hours??state.profile.workHours,'min="0" max="24" step="0.5" required'))+field('overtime','ওভারটাইম (ঘণ্টা)',inp('overtime','number',att?.overtime??0,'min="0" max="24" step="0.5" required'))+field('wageOverride','এই দিনের বেতন (ঐচ্ছিক)',inp('wageOverride','number',att?.wageOverride||'','min="0" step="0.01" placeholder="খালি রাখলে স্বাভাবিক বেতন"'))+noteField(att?.note||'');
+      const date=extra.date||todayDate();const att=state.attendance.find(x=>x.date===date&&String(x.jobId||'')===String(extra.jobId||''));title=att?'হাজিরা সম্পাদনা':'হাজিরা যোগ করুন';id=att?.id||'';
+      html=field('jobId','চাকরি / কোম্পানি',select('jobId',[['','প্রধান চাকরি'],...(state.jobs||[]).map(j=>[j.id,j.name])],att?.jobId||extra.jobId||''),true)+field('date','তারিখ',inp('date','date',att?.date||date,'required'))+field('status','হাজিরার অবস্থা',select('status',Object.entries(STATUS_NAME),att?.status||'present'))+field('hours','কাজের ঘণ্টা',inp('hours','number',att?.hours??state.profile.workHours,'min="0" max="24" step="0.5" required'))+field('overtime','ওভারটাইম (ঘণ্টা)',inp('overtime','number',att?.overtime??0,'min="0" max="24" step="0.5" required'))+field('wageOverride','এই দিনের বেতন (ঐচ্ছিক)',inp('wageOverride','number',att?.wageOverride||'','min="0" step="0.01" placeholder="খালি রাখলে স্বাভাবিক বেতন"'))+noteField(att?.note||'');
     }
     else if(kind==='debt'){
       const x=state.debts.find(d=>d.id===id);title=x?'ধার সম্পাদনা':'নতুন ধার–দেনা';
@@ -248,7 +252,7 @@
   }
   const closeModal = () => {$('#modal-root').innerHTML='';ui.modal=null;document.body.style.overflow=''};
   function navigate(view){
-    if(!['home','attendance','ledger','reports','more','debts','bills','goals','budget','calculator','settings','wallets','market','find','backup','customize','familyhub'].includes(view))return;
+    if(!['home','attendance','ledger','reports','more','debts','bills','goals','budget','calculator','settings','wallets','market','find','backup','customize','familyhub','jobmanager'].includes(view))return;
     closeModal();ui.view=view;ui.search='';ui.filter='all';render();window.scrollTo({top:0,behavior:'instant'});
   }
   function submitForm(form){
@@ -271,8 +275,9 @@
         let hours=num('hours'),overtime=num('overtime');
         if(!Number.isFinite(hours)||!Number.isFinite(overtime)||hours<0||hours>24||overtime<0||overtime>24)throw new Error('ঘণ্টা ০ থেকে ২৪ এর মধ্যে লিখুন');
         if(status==='absent'||status==='leave'){hours=0;overtime=0}
-        const row={id:old?.id||nextId(),date,status,hours,overtime,wageOverride:Math.max(0,num('wageOverride')||0),note:get('note').slice(0,250)};
-        state.attendance=state.attendance.filter(x=>x.date!==date&&x.id!==id).concat(row);
+        const jobId=get('jobId');if(jobId&&!state.jobs.some(j=>j.id===jobId))throw new Error('সঠিক কোম্পানি নির্বাচন করুন');
+        const row={id:old?.id||nextId(),date,status,hours,overtime,wageOverride:Math.max(0,num('wageOverride')||0),jobId,note:get('note').slice(0,250)};
+        state.attendance=state.attendance.filter(x=>!(x.date===date&&String(x.jobId||'')===jobId)&&x.id!==id).concat(row);
         ui.selectedDate=date;ui.month=monthOf(date);
       }
       else if(kind==='debt'){
@@ -320,7 +325,7 @@
     if(!window.confirm('এই রেকর্ডটি স্থায়ীভাবে মুছে ফেলতে চান?'))return;
     state[k]=state[k].filter(x=>x.id!==id);if(kind==='debt')state.debtPayments=(state.debtPayments||[]).filter(x=>x.debtId!==id);if(kind==='goal')state.savingMovements=(state.savingMovements||[]).filter(x=>x.goalId!==id);save();closeModal();render();showToast('রেকর্ড মুছে ফেলা হয়েছে');
   }
-  function resetData(){return {version:1,demo:false,profile:{...state.profile,dailyWage:0,monthlyBudget:0},attendance:[],transactions:[],debts:[],bills:[],goals:[],salaryAdjustments:[],debtPayments:[],savingMovements:[],budgets:{},categoryBudgets:{},wallets:[{id:DEFAULT_WALLET_ID,name:'নগদ টাকা',openingBalance:0,kind:'cash'}],transfers:[],familyMembers:[],recurringRules:[],remittances:[],dashboardPrefs:{compact:false,order:['wallets','cashflow','budget','shortcuts','recent'],hidden:[]}}}
+  function resetData(){return {version:1,demo:false,profile:{...state.profile,dailyWage:0,monthlyBudget:0},attendance:[],transactions:[],debts:[],bills:[],goals:[],salaryAdjustments:[],debtPayments:[],savingMovements:[],budgets:{},categoryBudgets:{},wallets:[{id:DEFAULT_WALLET_ID,name:'নগদ টাকা',openingBalance:0,kind:'cash'}],transfers:[],familyMembers:[],recurringRules:[],remittances:[],jobs:[],salaryAdvances:[],dashboardPrefs:{compact:false,order:['wallets','cashflow','budget','shortcuts','recent'],hidden:[]}}}
   function downloadBackup(){
     const payload={...state,exportedAt:new Date().toISOString(),app:'Hisab Pro',version:1};
     // The Android APK uses its native Save As dialog; browser/PWA uses Blob download.
