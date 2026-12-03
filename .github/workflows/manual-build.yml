@@ -204,6 +204,29 @@ jobs:
                   print('Installed Android prayer source:', rel)
           PYNATIVE
 
+      - name: Bundle offline CC0 adhan recording (verify license source)
+        shell: bash
+        run: |
+          python3 - <<'PYADHAN'
+          from pathlib import Path
+          from urllib.request import Request, urlopen
+          import hashlib
+          url='https://upload.wikimedia.org/wikipedia/commons/b/b0/Beautiful_adhan.ogg'
+          expected='a1fa4fd942401922c5c3301816384aae86956522'
+          req=Request(url,headers={'User-Agent':'HisabPro/1.7 (CC0 offline Android prayer app)'})
+          try:
+              with urlopen(req, timeout=60) as response:
+                  data=response.read(2_500_001)
+          except Exception as ex:
+              raise SystemExit('Could not download CC0 Adhan recording: '+str(ex))
+          if not data or len(data)>2_500_000 or hashlib.sha1(data).hexdigest()!=expected:
+              raise SystemExit('Downloaded Adhan recording failed SHA-1 or size check')
+          target=Path('android/app/src/main/res/raw/adhan_original.ogg')
+          target.parent.mkdir(parents=True,exist_ok=True)
+          target.write_bytes(data)
+          print('Bundled checked CC0 Adhan audio for offline playback:',len(data),'bytes')
+          PYADHAN
+
       - name: Install Java 17
         uses: actions/setup-java@v6
         with:
