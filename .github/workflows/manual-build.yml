@@ -249,7 +249,10 @@ jobs:
               if not src.is_file():
                   continue
               rel = src.relative_to(built)
-              if rel.name in exclude or rel.as_posix() == '.nojekyll':
+              # Folder placeholders/website build metadata are not application assets.
+              # The source repository may have assets/.gitkeep created via GitHub UI.
+              # Ignore these instead of failing AFTER a successful APK build.
+              if rel.name in exclude or rel.name in {'.gitkeep', '.DS_Store'} or rel.as_posix() == '.nojekyll':
                   continue
               if rel.parts[0] in reserved or any(part.startswith('.') for part in rel.parts):
                   raise SystemExit(f'Unexpected build file; ZIPs were NOT removed: {rel}')
