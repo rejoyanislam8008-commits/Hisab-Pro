@@ -1,9 +1,10 @@
-const CACHE_NAME = 'hisab-pro-v1.8-royal';
+const CACHE_NAME = 'hisab-pro-v1.8.1-royal';
 const MODULES = ['11','12','121','122','13','131','132','14','15','16','17','18'];
 const FILES = [
   './','./index.html','./styles.css','./app.js','./manifest.webmanifest',
   './assets/logo.svg','./assets/app-icon.svg','./assets/avatar.svg',
   './assets/icon-192.png','./assets/icon-512.png','./assets/royal-skyline.svg',
+  './assets/modules/v19-ui.js','./assets/modules/v19-ui.css','./assets/modules/v19-prayer.js',
   ...MODULES.flatMap(n=>['./assets/modules/v'+n+'.js','./assets/modules/v'+n+'.css'])
 ];
 self.addEventListener('install',event=>{

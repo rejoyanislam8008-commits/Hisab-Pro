@@ -303,5 +303,5 @@
     status='';lastDetected='';
   },true);
   api.render();
-  if(main.querySelector('.hp16-home') || api.ui().view!=='home')root.classList.remove('hp18-starting');
+  if(!root.classList.contains('hp19')&&(main.querySelector('.hp16-home')||api.ui().view!=='home'))root.classList.remove('hp18-starting');
 })();

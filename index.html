@@ -23,7 +23,8 @@
   <link rel="stylesheet" href="./assets/modules/v16.css" />
   <link rel="stylesheet" href="./assets/modules/v17.css" />
   <link rel="stylesheet" href="./assets/modules/v18.css" />
-  <title>Hisab Pro v1.8 • Royal Edition</title>
+  <link rel="stylesheet" href="./assets/modules/v19-ui.css" />
+  <title>Hisab Pro v1.8.1 • Royal Edition</title>
   <style>
     html.hp18-starting,html.hp18-starting body{margin:0;min-height:100%;background:var(--boot-bg,#07152b)!important;color:var(--boot-text,#f4f7ff)!important}
     html.hp18-starting .app-shell,html.hp18-starting .ambient,html.hp18-starting #modal-root{visibility:hidden!important}
@@ -38,7 +39,7 @@
       const legacy=localStorage.getItem('hisab-pro-visual-theme-v132'), next=localStorage.getItem('hisab-pro-theme-v18');
       if(legacy==='light'||(legacy===null&&next==='royal'))theme='royal';else if(next==='graphite')theme='graphite';
     } catch {}
-    r.classList.add('hp18','hp18-starting');r.classList.toggle('hp-dark',theme!=='royal');r.dataset.hp18Theme=theme;
+    r.classList.add('hp18','hp19','hp18-starting');r.classList.toggle('hp-dark',theme!=='royal');r.dataset.hp18Theme=theme;
     const color=theme==='royal'?'#faf2e5':theme==='graphite'?'#121418':'#07152b';
     r.style.setProperty('--boot-bg',color);r.style.setProperty('--boot-text',theme==='royal'?'#231a12':'#f4f7ff');
     document.querySelector('meta[name=theme-color]').content=color;
@@ -66,6 +67,8 @@
   <script defer src="./assets/modules/v16.js"></script>
   <script defer src="./assets/modules/v17.js"></script>
   <script defer src="./assets/modules/v18.js"></script>
+  <script defer src="./assets/modules/v19-ui.js"></script>
+  <script defer src="./assets/modules/v19-prayer.js"></script>
 </head>
 <body>
   <div id="hp18-boot" role="status"><img src="./assets/app-icon.svg" alt=""><strong>Hisab Pro</strong><span id="hp18-wait">অ্যাপ খুলছে…</span><button type="button" id="hp18-reload" hidden>আবার চেষ্টা করুন</button></div>
