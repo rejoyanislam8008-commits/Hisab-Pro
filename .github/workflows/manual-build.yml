@@ -170,6 +170,40 @@ jobs:
       - name: Prepare offline app inside the APK
         run: python3 scripts/prepare_android.py --site dist --android android
 
+      - name: Install native prayer notifications and audio (optional update asset)
+        shell: bash
+        run: |
+          python3 - <<'PYNATIVE'
+          from pathlib import Path
+          import base64, hashlib, json
+          bundle = Path('dist/assets/hisab-prayer-native.json')
+          if not bundle.is_file():
+              print('No native prayer extension; using existing Android source.')
+          else:
+              data = json.loads(bundle.read_text(encoding='utf-8'))
+              if data.get('schema') != 1 or data.get('type') != 'hisab-pro-native-prayer-bundle':
+                  raise SystemExit('Unexpected prayer bundle schema')
+              allowed = {
+                  'app/src/main/AndroidManifest.xml',
+                  'app/src/main/java/com/hisabpro/finance/MainActivity.java',
+                  'app/src/main/java/com/hisabpro/finance/PrayerBridge.java',
+                  'app/src/main/java/com/hisabpro/finance/PrayerScheduler.java',
+                  'app/src/main/java/com/hisabpro/finance/PrayerAlarmReceiver.java',
+                  'app/src/main/java/com/hisabpro/finance/PrayerAudioService.java',
+              }
+              files = data.get('files', {})
+              if not isinstance(files, dict) or set(files) != allowed:
+                  raise SystemExit('Prayer bundle path allowlist failed')
+              for rel, desc in files.items():
+                  contents = base64.b64decode(desc['base64'], validate=True)
+                  if len(contents) > 150000 or hashlib.sha256(contents).hexdigest() != desc['sha256']:
+                      raise SystemExit('Invalid native prayer file hash: ' + rel)
+                  target = Path('android') / rel
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  target.write_bytes(contents)
+                  print('Installed Android prayer source:', rel)
+          PYNATIVE
+
       - name: Install Java 17
         uses: actions/setup-java@v6
         with:
