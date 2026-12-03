@@ -1,0 +1,13 @@
+HISAB PRO - Bundled Adhan Recording (for Android APKs built using v1.7 workflow)
+Source: Wikimedia Commons, Beautiful adhan.ogg
+Source URL: https://commons.wikimedia.org/wiki/File:Beautiful_adhan.ogg
+Author: Adam-synagda
+License: CC0 1.0 Universal, public domain dedication
+License URL: https://creativecommons.org/publicdomain/zero/1.0/
+Source published: 1 May 2022 (work dated 29 April 2022)
+Original audio duration: approx 2 minutes 34 seconds
+SHA-1 of original recording: a1fa4fd942401922c5c3301816384aae86956522
+The GitHub Actions manual-build workflow downloads the audio at build time,
+verifies its SHA-1 and bundles it offline in Android res/raw/adhan_original.ogg.
+If the source cannot be fetched or verified, the build stops instead of
+silently shipping an APK without its promised offline audio.

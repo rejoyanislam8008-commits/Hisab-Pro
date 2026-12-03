@@ -1,6 +1,7 @@
 {
   "files": [
     "app.js",
+    "assets/adhan-license.txt",
     "assets/app-icon.svg",
     "assets/avatar.svg",
     "assets/hisab-prayer-native.json",
@@ -27,6 +28,8 @@
     "assets/modules/v15.js",
     "assets/modules/v16.css",
     "assets/modules/v16.js",
+    "assets/modules/v17.css",
+    "assets/modules/v17.js",
     "index.html",
     "manifest.webmanifest",
     "styles.css",
