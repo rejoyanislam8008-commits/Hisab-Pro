@@ -359,6 +359,184 @@ jobs:
           doc.write(manifest,encoding='utf-8',xml_declaration=True)
           print('Installed Hisab Pro 014 exact prayer alarms, notification icon, and foreground location bridge.')
           PYPRAYER14
+      - name: Install Update 015 prayer timetable renewal
+        shell: bash
+        run: |
+          python3 - <<'PYRENEW15'
+          from pathlib import Path
+          import base64
+          import hashlib
+          import json
+          import xml.etree.ElementTree as ET
+
+          sources = Path("android/app/src/main")
+          asset = Path("dist/assets/hisab-prayer-015-renewal.json")
+          if not asset.is_file():
+              print("No Hisab Pro 015 prayer renewal asset; no activation.")
+              raise SystemExit(0)
+          bundle = json.loads(asset.read_text(encoding="utf-8"))
+          if set(bundle) != {"type", "file"} or bundle["type"] != "hisab-pro-prayer-015-renewal-v1":
+              raise SystemExit("Unexpected Hisab Pro 015 prayer renewal asset")
+          record = bundle["file"]
+          if set(record) != {"base64", "sha256"}:
+              raise SystemExit("Unexpected Hisab Pro 015 prayer source format")
+          raw = base64.b64decode(record["base64"], validate=True)
+          if len(raw) > 65_000 or hashlib.sha256(raw).hexdigest() != record["sha256"]:
+              raise SystemExit("Hisab Pro 015 prayer source checksum failed")
+          dest = sources / "java/com/hisabpro/finance/HisabPrayer14.java"
+          if not dest.is_file():
+              raise SystemExit("Apply the Hisab Pro 014 native installer before 015 prayer renewal")
+          manifest = sources / "AndroidManifest.xml"
+          ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", ns)
+          a = lambda attr: "{" + ns + "}" + attr
+          doc = ET.parse(manifest)
+          root = doc.getroot()
+          app = root.find("application")
+          if app is None:
+              raise SystemExit("Android application manifest missing")
+          permissions = {e.get(a("name")) for e in root.findall("uses-permission")}
+          for wanted in ("INTERNET", "ACCESS_NETWORK_STATE", "RECEIVE_BOOT_COMPLETED"):
+              name = "android.permission." + wanted
+              if name not in permissions:
+                  root.insert(0, ET.Element("uses-permission", {a("name"): name}))
+          name = "com.hisabpro.finance.HisabPrayer14$RenewJob"
+          service = next((x for x in app.findall("service") if x.get(a("name")) == name), None)
+          if service is None:
+              service = ET.SubElement(app, "service", {a("name"): name})
+          service.set(a("permission"), "android.permission.BIND_JOB_SERVICE")
+          service.set(a("exported"), "false")
+          dest.write_bytes(raw)
+          doc.write(manifest, encoding="utf-8", xml_declaration=True)
+          print("Installed Hisab Pro 015 prayer renewal job; retained existing exact alarm receiver.")
+          PYRENEW15
+      - name: Install Update 015 app lock and PDF printing
+        shell: bash
+        run: |
+          python3 - <<'PYPRIVACY15'
+          from pathlib import Path
+          import base64
+          import hashlib
+          import json
+          import re
+          import xml.etree.ElementTree as ET
+
+          root = Path('android/app/src/main')
+          asset = Path('dist/assets/hisab-privacy-015-native.json')
+          if not asset.is_file():
+              print('No Hisab Pro 015 privacy extension; previous Android build behavior is unchanged.')
+              raise SystemExit(0)
+          data = json.loads(asset.read_text(encoding='utf-8'))
+          if set(data) != {'type','file'} or data['type'] != 'hisab-pro-privacy-015-v1':
+              raise SystemExit('Unexpected privacy extension metadata')
+          record = data['file']
+          if set(record) != {'base64','sha256'}:
+              raise SystemExit('Invalid privacy extension descriptor')
+          raw = base64.b64decode(record['base64'], validate=True)
+          if len(raw) > 54_000 or hashlib.sha256(raw).hexdigest() != record['sha256']:
+              raise SystemExit('Privacy extension checksum failed')
+
+          pkg = root / 'java/com/hisabpro/finance'
+          activity = pkg / 'MainActivity.java'
+          java = activity.read_text(encoding='utf-8')
+          field = 'private HisabPrivacy15 hisabPrivacy15;'
+          if field not in java:
+              java, count = re.subn(r'\bpublic\s+class\s+MainActivity\b[^{}]*\{',
+                  lambda m: m[0]+'\n    '+field, java, count=1)
+              if count != 1:
+                  raise SystemExit('Cannot identify MainActivity for the privacy lock.')
+
+          binding = 'webView.addJavascriptInterface(hisabPrivacy15, "HisabPrivacy15");'
+          if binding not in java:
+              start = r'(?m)^([ \t]*)webView\.loadUrl\(\s*[^;\n]+\);'
+              java, count = re.subn(start, lambda m: (
+                  m[1]+'hisabPrivacy15 = new HisabPrivacy15(this, webView);\n' +
+                  m[1]+binding+'\n'+m[0]
+              ), java, count=1)
+              if count != 1:
+                  raise SystemExit('Cannot install the privacy overlay before WebView startup.')
+
+          guard = 'if (hisabPrivacy15 != null && hisabPrivacy15.handleBack()) return;'
+          if guard not in java:
+              method = r'\b(?:public|protected)\s+void\s+onBackPressed\s*\(\s*\)\s*\{'
+              java, count = re.subn(method, lambda m:m[0]+'\n        '+guard, java, count=1)
+              if count != 1:
+                  end = java.rfind('}')
+                  if end<0 or java[end+1:].strip():
+                      raise SystemExit('Cannot install the privacy Back guard.')
+                  java = java[:end]+'\n    @Override public void onBackPressed() {\n        '+guard+(
+                      '\n        super.onBackPressed();\n    }\n'+java[end:]
+                  )
+
+          ns = 'http://schemas.android.com/apk/res/android'
+          a = lambda n: '{'+ns+'}'+n
+          ET.register_namespace('android',ns)
+          manifest=root/'AndroidManifest.xml'
+          doc=ET.parse(manifest)
+          node=doc.getroot()
+          app=node.find('application')
+          if app is None:
+              raise SystemExit('Android application manifest is missing')
+          if not any(x.get(a('name'))=='android.permission.USE_BIOMETRIC' for x in node.findall('uses-permission')):
+              node.insert(0,ET.Element('uses-permission',{a('name'):'android.permission.USE_BIOMETRIC'}))
+          main=next((x for x in app.findall('activity') if x.get(a('name')) in
+              ('.MainActivity','MainActivity','com.hisabpro.finance.MainActivity')),None)
+          if main is None:
+              raise SystemExit('Cannot identify MainActivity manifest entry for the privacy Back guard')
+          main.set(a('enableOnBackInvokedCallback'),'false')
+          (pkg/'HisabPrivacy15.java').write_bytes(raw)
+          activity.write_text(java,encoding='utf-8')
+          doc.write(manifest,encoding='utf-8',xml_declaration=True)
+          print('Installed Hisab Pro 015 native PIN/strong-biometric privacy lock and Android printing.')
+          PYPRIVACY15
+      - name: Install Update 015 bill reminders
+        shell: bash
+        run: |
+          python3 - <<'PYBILLS15'
+          from pathlib import Path
+          import base64, hashlib, json, re
+          import xml.etree.ElementTree as ET
+          asset=Path('dist/assets/hisab-bills-015-native.json')
+          if not asset.is_file():
+              print('No Update 015 Android bill reminder extension.')
+              raise SystemExit(0)
+          obj=json.loads(asset.read_text(encoding='utf-8'))
+          if set(obj)!={'type','file'} or obj['type']!='hisab-pro-bills-015-v1':
+              raise SystemExit('Invalid Android bill reminder bundle.')
+          info=obj['file']
+          if set(info)!={'base64','sha256'}: raise SystemExit('Invalid Android bill reminder source descriptor.')
+          raw=base64.b64decode(info['base64'],validate=True)
+          if len(raw)>25000 or hashlib.sha256(raw).hexdigest()!=info['sha256']:
+              raise SystemExit('Android bill reminder checksum invalid.')
+          root=Path('android/app/src/main')
+          target_dir=root/'java/com/hisabpro/finance'
+          act=target_dir/'MainActivity.java'
+          text=act.read_text(encoding='utf-8')
+          binding='webView.addJavascriptInterface(new HisabBill15(this, webView), "HisabBill15");'
+          if binding not in text:
+              rx=r'(?m)^([ \t]*)webView\.loadUrl\(\s*[^;\n]+\);'
+              text,count=re.subn(rx,lambda m:m[1]+binding+'\n'+m[0],text,count=1)
+              if count!=1: raise SystemExit('Cannot bind bill reminders to Hisab Pro startup.')
+          ns='http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android',ns)
+          a=lambda k:'{'+ns+'}'+k
+          manifest=root/'AndroidManifest.xml'
+          doc=ET.parse(manifest);doc_root=doc.getroot();app=doc_root.find('application')
+          if app is None: raise SystemExit('Android application not found.')
+          for perm in ('android.permission.POST_NOTIFICATIONS','android.permission.RECEIVE_BOOT_COMPLETED'):
+              if not any(p.get(a('name'))==perm for p in doc_root.findall('uses-permission')):
+                  doc_root.insert(0,ET.Element('uses-permission',{a('name'):perm}))
+          rc='com.hisabpro.finance.HisabBill15$Receiver'
+          if not any(r.get(a('name'))==rc for r in app.findall('receiver')):
+              r=ET.SubElement(app,'receiver',{a('name'):rc,a('exported'):'false'})
+              filter=ET.SubElement(r,'intent-filter')
+              for event in ('BOOT_COMPLETED','TIME_SET','TIMEZONE_CHANGED','MY_PACKAGE_REPLACED'):
+                  ET.SubElement(filter,'action',{a('name'):'android.intent.action.'+event})
+          (target_dir/'HisabBill15.java').write_bytes(raw)
+          act.write_text(text,encoding='utf-8')
+          doc.write(manifest,encoding='utf-8',xml_declaration=True)
+          print('Installed Update 015 opt-in bill reminders.')
+          PYBILLS15
       - name: Bundle offline CC0 adhan recording (verify license source)
         shell: bash
         run: |
