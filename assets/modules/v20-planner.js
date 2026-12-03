@@ -1,0 +1,405 @@
+/* Hisab Pro 015: cash planning, payroll reconciliation, and dated commitments. */
+(() => {
+ 'use strict';
+ const hub=window.Hisab15;
+ if(!hub?.register)return;
+ const A=x=>Array.isArray(x)?x:[];
+ const owns=(x,k)=>!!x&&Object.prototype.hasOwnProperty.call(x,k);
+ const n=x=>Number.isFinite(Number(x))&&Math.abs(Number(x))<=1e12?Number(x):0;
+ const cents=x=>Math.round(n(x)*100);
+ const major=x=>x/100;
+ const sum=(a,fn)=>a.reduce((s,x)=>s+fn(x),0);
+ const mon=s=>typeof s==='string'&&/^\d{4}-(0[1-9]|1[0-2])$/.test(s);
+ const valid=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00:00Z'))&&new Date(s+'T12:00:00Z').toISOString().slice(0,10)===s;
+ const monthOf=s=>String(s||'').slice(0,7);
+ const addDays=(s,d)=>new Date(Date.parse(s+'T12:00:00Z')+d*864e5).toISOString().slice(0,10);
+ const daysIn=m=>{const [yy,mm]=m.split('-').map(Number);return new Date(Date.UTC(yy,mm,0)).getUTCDate();};
+ const due=(m,d)=>m+'-'+String(Math.min(daysIn(m),Math.max(1,Math.trunc(n(d))||1))).padStart(2,'0');
+ const last=m=>due(m,31);
+ const left=x=>Math.max(0,cents(x.total)-cents(x.paid));
+ const nonce=s=>{
+   let a=2166136261,b=2246822519;
+   for(const ch of Array.from(String(s||''))){const c=ch.codePointAt(0);a=Math.imul(a^c,16777619);b=Math.imul(b^c,3266489917);}
+   return (a>>>0).toString(36)+'-'+(b>>>0).toString(36);
+ };
+ const billRef=(id,m)=>'bill-v20:'+nonce(id)+':'+m;
+ const recurringRef=(id,m)=>'recurring:'+id+':'+m;
+ const route={bill:'bills',recurring:'familyhub',debt:'debts',invoice:'business'};
+ const asDate=(c,s)=>{
+   if(!valid(s))return '—';
+   return new Intl.DateTimeFormat(c.t('bn-BD','en-GB'),{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(s+'T12:00:00Z'));
+ };
+ const asMonth=(c,m)=>new Intl.DateTimeFormat(c.t('bn-BD','en-GB'),{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(m+'-01T12:00:00Z'));
+ const label=(c,bi)=>c.t(bi[0],bi[1]);
+ const state=c=>c.api.state();
+ const currency=s=>/^[A-Z]{3}$/.test(s.profile?.currency||'')?s.profile.currency:'SAR';
+ const metric=(c,name,value)=>'<div class="hp20-card"><small>'+label(c,name)+'</small><strong>'+c.esc(value)+'</strong></div>';
+ const balance=(c,amt,cur)=>c.money(major(amt),cur);
+ const wrap=(c,name,contents)=>'<section class="hp20-card"><h3>'+label(c,name)+'</h3>'+contents+'</section>';
+ const btn=(key,name,attrs='')=>'<button type="button" data-p20="'+key+'" '+attrs+'>'+name+'</button>';
+ const empty=c=>'<p class="hp20-note">'+c.t('এখানে কিছু নেই।','Nothing here yet.')+'</p>';
+ const period=(_container,c)=>mon(c.month)?c.month:monthOf(c.today());
+ function cashWallets(s,today){
+   // The original data model has one profile currency; future-dated entries are not cash today.
+   const map=new Map(A(s.wallets).map(w=>[String(w.id),cents(w.openingBalance)]));
+   const base=map.has('wallet-cash')?'wallet-cash':map.keys().next().value;
+   for(const tr of A(s.transactions)){
+    if(!valid(tr.date)||tr.date>today)continue;
+    const id=map.has(String(tr.walletId))?String(tr.walletId):base;
+    if(!map.has(id))continue;
+    const sign=['income','saving-out'].includes(tr.type)?1:['expense','saving-in'].includes(tr.type)?-1:0;
+    map.set(id,map.get(id)+sign*cents(tr.amount));
+   }
+   for(const tr of A(s.transfers)){
+    if(!valid(tr.date)||tr.date>today)continue;
+    // Legacy transfer fees are already posted as wallet-linked expense transactions.
+    const from=String(tr.fromId),to=String(tr.toId),amount=cents(tr.amount);
+    if(map.has(from))map.set(from,map.get(from)-amount);
+    if(map.has(to))map.set(to,map.get(to)+amount);
+   }
+   return {total:sum([...map.values()],x=>x),map};
+ }
+ function salaryDetails(s,m,receipts,today){
+   const prof=s.profile||{}, cur=currency(s), names=new Map();
+   names.set('',null);
+   for(const j of A(s.jobs))names.set(String(j.id),String(j.name||''));
+   const bucket=new Map();
+   const ensure=id=>{
+    if(!bucket.has(id))bucket.set(id,{id,name:names.get(id)||null,basic:0,ot:0,bonus:0,deduction:0,advance:0,received:0});
+    return bucket.get(id);
+   };
+   ensure('');
+   const jobs=new Map(A(s.jobs).map(j=>[String(j.id),j]));
+   const activeDay=x=>valid(x.date)&&monthOf(x.date)===m&&x.date<=today;
+   for(const a of A(s.attendance)){
+    if(!activeDay(a)||!['present','half'].includes(a.status))continue;
+    const id=String(a.jobId||''),j=jobs.get(id)||prof;
+    const rate=n(a.wageOverride)>0?n(a.wageOverride):n(j.dailyWage);
+    const row=ensure(id);row.basic+=rate*(a.status==='half'?.5:1);
+    row.ot+=Math.max(0,n(a.overtime))*rate/Math.max(.5,n(j.workHours)||9)*(Math.max(1,n(j.otMultiplier)||1.5));
+   }
+   for(const a of A(s.salaryAdjustments))if(activeDay(a)){
+    if(a.type==='bonus')ensure('').bonus+=cents(a.amount);
+    if(a.type==='deduction')ensure('').deduction+=cents(a.amount);
+   }
+   for(const a of A(s.salaryAdvances))if(activeDay(a))ensure(String(a.jobId||'')).advance+=cents(a.amount);
+   for(const r of A(receipts))if(r.month===m&&r.currency===cur&&valid(r.date)&&r.date<=today)ensure(String(r.jobId||'')).received+=cents(r.amount);
+   const rows=[...bucket.values()].map(r=>{
+    r.basic=cents(r.basic);r.ot=cents(r.ot);
+    r.net=r.basic+r.ot+r.bonus-r.deduction-r.advance;r.diff=r.net-r.received;
+    return r;
+   });
+   const total={};
+   for(const p of ['basic','ot','bonus','deduction','advance','received','net','diff'])total[p]=sum(rows,r=>r[p]);
+   // A shortfall in one job should not be hidden by an unrelated overpayment.
+   total.unreceived=sum(rows,r=>Math.max(0,r.diff));
+   return {rows,total,currency:cur};
+ }
+ function commitments(s,months,today,oldDated){
+   const set=new Set(months), periods=[...set].sort(),rows=[];
+   const tx=A(s.transactions);
+   const refs=new Set(tx.filter(x=>x.type==='expense'&&x.date<=today).map(x=>String(x.reference||'')));
+   const put=x=>{if(x.amount>0&&valid(x.date))rows.push({...x,key:x.kind+':'+nonce(x.id)+':'+x.month});};
+   for(const m of set){
+    for(const b of A(s.bills)){
+     if(A(b.paidMonths).includes(m)||refs.has(billRef(b.id,m)))continue;
+     put({id:String(b.id),name:String(b.name),date:due(m,b.dueDay),amount:cents(b.amount),kind:'bill',month:m,direction:'out'});
+    }
+    for(const rule of A(s.recurringRules)){
+     if(rule.enabled===false||refs.has(recurringRef(rule.id,m)))continue;
+     put({id:String(rule.id),name:String(rule.title),date:due(m,rule.day),amount:cents(rule.amount),kind:'recurring',month:m,direction:'out'});
+    }
+   }
+   for(const d of A(s.debts)){
+    let residual=left(d);
+    if(!residual)continue;
+    const primary=valid(d.dueDate)?d.dueDate:'';
+    const direction=d.direction==='lent'?'in':'out';
+    const add=(m,date,amt)=>put({id:String(d.id),name:String(d.name),date,amount:amt,kind:'debt',month:m,direction});
+    const m=monthOf(primary);
+    if(primary&&oldDated&&primary<today&&m<periods[0]){
+     add(m,primary,residual);continue;
+    }
+    for(const period of periods){
+     if(!residual||(primary&&m<period))break;
+     if(primary&&m===period){add(m,primary,residual);break;}
+     if(cents(d.installmentAmount)<=0)continue;
+     const paidThisMonth=sum(A(s.debtPayments).filter(p=>String(p.debtId)===String(d.id)&&monthOf(p.date)===period&&p.date<=today),p=>cents(p.amount));
+     const amount=Math.min(residual,Math.max(0,cents(d.installmentAmount)-paidThisMonth));
+     add(period,due(period,d.installmentDay),amount);
+     residual-=amount;
+    }
+   }
+   const parties=new Map(A(s.businessParties).map(p=>[p.id,p.name]));
+   for(const i of A(s.businessInvoices)){
+    const date=i.dueDate,m=monthOf(date);
+    if(!valid(date)||!valid(i.date)||i.date>today||(!set.has(m)&&!(oldDated&&date<today&&m<months[0])))continue;
+    const total=cents(sum(A(i.items),r=>n(r.qty)*n(r.price)))-cents(i.discount);
+    const paid=sum(A(i.payments).filter(p=>valid(p.date)&&p.date<=today),p=>cents(p.amount));
+    put({id:String(i.id),name:[parties.get(i.partyId),i.number].filter(Boolean).join(' · '),date,amount:total-paid,kind:'invoice',month:m,direction:i.kind==='purchase'?'out':'in'});
+   }
+   return rows.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name));
+ }
+ function forecast(s,m,today,receipts,settings){
+   const wallet=cashWallets(s,today);
+   if(m!==monthOf(today))return {current:false,wallet};
+   const rows=commitments(s,[m],today,true);
+   const costs=sum(rows.filter(x=>x.direction==='out'),x=>x.amount);
+   const incoming=sum(rows.filter(x=>x.direction==='in'),x=>x.amount);
+   const goals=sum(A(s.goals),g=>{
+    const savedThisMonth=sum(A(s.savingMovements).filter(d=>String(d.goalId)===String(g.id)&&monthOf(d.date)===m&&d.date<=today),d=>(d.direction==='withdraw'?-1:1)*cents(d.amount));
+    return Math.max(0,Math.min(cents(g.target)-cents(g.saved),cents(g.monthlyPlan)-Math.max(0,savedThisMonth)));
+   });
+   const available=wallet.total-costs-goals;
+   const days=Math.max(1,daysIn(m)-Number(today.slice(8))+1);
+   const safeDaily=Math.floor(Math.max(0,available)/days);
+   const pay=salaryDetails(s,m,receipts,today).total.unreceived;
+   const date=settings?.date;
+   const forecastPay=valid(date)&&monthOf(date)===m&&date>=today?pay:0;
+   const future=available+incoming+forecastPay;
+   return {current:true,wallet,costs,incoming,goals,available,days,safeDaily,forecastPay,pay,future,rows};
+ }
+ function viewOriginal(c,target,id,period,kind){
+   if(typeof c.close==='function')c.close();
+   // The older pages use a shared month selector.
+   if(mon(period))c.api.ui().month=period;
+   c.api.navigate(target);
+   if(target==='familyhub'){
+    const btn=document.querySelector('[data-v13-tab="recurring"],[data-v13="tab"][data-id="recurring"]');
+    btn?.click();
+   }
+   if(id){
+    const selector=kind==='invoice'?'[data-v15][data-id]':'[data-id]';
+    const match=[...document.querySelectorAll(selector)].find(el=>el.dataset.id===id);
+    match?.scrollIntoView({block:'center'});match?.focus({preventScroll:true});
+   }
+ }
+ function renderPlanner(container,c){
+   const m=period(container,c),s=state(c),cur=currency(s),today=c.today(),saved=c.db('paydayPlan',{}),receipts=c.db('salaryReceipts',[]);
+   const info=forecast(s,m,today,receipts,saved[m]);
+   const plan=info.current?[
+    metric(c,['বাকি বিল ও দেনা','Known bills and obligations'],balance(c,info.costs,cur)),
+    metric(c,['লক্ষ্যের জন্য রাখতে হবে','Reserve for savings goals'],balance(c,info.goals,cur)),
+    metric(c,['আজকের টাকা থেকে প্রতিদিনের সীমা','Safe per day from cash today'],balance(c,info.safeDaily,cur)),
+    metric(c,['মাস শেষে সম্ভাব্য ব্যালেন্স','Projected month-end balance'],balance(c,info.future,cur)),
+    metric(c,['না-পাওয়া বেতন','Earned pay not yet received'],balance(c,info.pay,cur)),
+    metric(c,['আনুমানিক পাওনা ও নির্ধারিত বেতন','Expected receivables and planned pay'],balance(c,info.incoming+info.forecastPay,cur))
+   ].join(''):'';
+   container.innerHTML='<p class="hp20-note">'+c.t('নগদ ও ওয়ালেটের আজকের টাকা, পাওনা বা না-পাওয়া বেতন যোগ না করে। পুরোনো হিসাব প্রোফাইলের মুদ্রায় থাকে; এখানে কোনো রূপান্তর হয় না।','Cash is what your wallets show today, excluding receivables and unpaid wages. Legacy records use your profile currency. No currency conversion is applied.')+'</p>'+
+    '<div class="hp20-grid">'+metric(c,['ওয়ালেটের প্রকৃত টাকা','Actual wallet cash'],balance(c,info.wallet.total,cur))+plan+'</div>'+
+    (info.current?'<p class="hp20-note">'+(info.available<0?c.t('বাকি খরচ ও সঞ্চয়ের জন্য আজকের টাকায় ঘাটতি: ','Shortfall against known obligations and savings: ')+c.esc(balance(c,-info.available,cur))+'. ':'')+
+     c.t('দৈনিক সীমা আজসহ মাসের বাকি দিনের জন্য, কেবল হাতে থাকা টাকা থেকে। মাসশেষের অঙ্কটি অনুমান, নিশ্চিত টাকা নয়; এতে নতুন খরচ বা আয় ধরা নেই।','The daily limit divides today’s available cash by the remaining days, including today. The month-end amount is an estimate and excludes unrecorded income and spending.')+'</p>'+
+     '<form class="hp20-card" data-p20-form="payday"><h3>'+c.t('সম্ভাব্য বেতনের দিন','Expected payday')+'</h3><p class="hp20-note">'+c.t('মাসের মধ্যে আজ বা পরের তারিখ দিলে না-পাওয়া বেতন অনুমানে দেখাবে, নগদে নয়।','Choose today or a later date this month to include earned unpaid wages in the projection, never in cash.')+'</p><label>'+c.t('তারিখ','Date')+' <input name="date" type="date" value="'+c.esc(saved[m]?.date||'')+'" min="'+today+'" max="'+last(m)+'"></label><div class="hp20-actions"><button>'+c.t('সেভ','Save')+'</button>'+btn('clear-payday',c.t('তারিখ সরান','Clear date'))+'</div></form>':
+     '<p class="hp20-note">'+c.t('নির্ভরযোগ্য দৈনিক সীমা ও পূর্বাভাস শুধু চলতি মাসের জন্য।','Daily spending and forecast are shown only for the current month.')+'</p>')+
+    '<div class="hp20-actions">'+btn('wallets',c.t('ওয়ালেট খুলুন','Open wallets'))+btn('goals',c.t('সঞ্চয়ের লক্ষ্য খুলুন','Open savings goals'))+'</div>';
+   container.querySelector('[data-p20-form="payday"]')?.addEventListener('submit',e=>{
+    e.preventDefault();
+    const date=String(new FormData(e.target).get('date')||'');
+    if(!valid(date)||date<today||monthOf(date)!==m){c.toast(c.t('চলতি মাসের সঠিক তারিখ দিন।','Choose a valid date in this month.'));return;}
+    c.save('paydayPlan',{...c.db('paydayPlan',{}),[m]:{date}});renderPlanner(container,c);
+   });
+   for(const key of ['clear-payday','wallets','goals'])container.querySelector('[data-p20="'+key+'"]')?.addEventListener('click',()=>{
+    if(key==='clear-payday'){const runs={...c.db('paydayPlan',{})};delete runs[m];c.save('paydayPlan',runs);renderPlanner(container,c);}
+    else viewOriginal(c,key);
+   });
+ }
+ function renderSalary(container,c){
+   const m=period(container,c),s=state(c),cur=currency(s),today=c.today();
+   const saved=A(c.db('salaryReceipts',[])), detailed=salaryDetails(s,m,saved,today), r=detailed.total;
+   const fmt=x=>balance(c,x,cur), txt=(bn,en)=>c.t(bn,en);
+   const summary=[metric(c,['হাজিরার বেতন','Basic earned'],fmt(r.basic)),metric(c,['ওভারটাইম','Overtime'],fmt(r.ot)),metric(c,['বোনাস − কাটতি','Bonus minus deductions'],fmt(r.bonus-r.deduction)),metric(c,['অগ্রিম','Advances'],fmt(r.advance)),metric(c,['অগ্রিম বাদে পাওনা','Net expected'],fmt(r.net)),metric(c,['হাতে পেয়েছি','Received'],fmt(r.received)),metric(c,[r.diff<0?'নিট বেশি এসেছে':'নিট বাকি',r.diff<0?'Net overpaid':'Net difference due'],fmt(Math.abs(r.diff)))].join('');
+   const options=A(s.jobs).map(j=>'<option value="'+c.esc(j.id)+'">'+c.esc(j.name)+'</option>').join('');
+   const rows=detailed.rows.filter(x=>x.basic||x.ot||x.advance||x.received||x.bonus||x.deduction).map(j=>'<div class="hp20-card"><strong>'+c.esc(j.name||(j.id?txt('পুরোনো চাকরি','Archived job'):txt('প্রধান চাকরি','Main job')))+'</strong><p>'+txt('পাওনা','Expected')+': '+c.esc(fmt(j.net))+' · '+txt('পেয়েছি','Received')+': '+c.esc(fmt(j.received))+' · '+(j.diff<0?txt('বেশি','Overpaid'):txt('বাকি','Due'))+': '+c.esc(fmt(Math.abs(j.diff)))+'</p></div>').join('');
+   const history=saved.filter(j=>j.month===m).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(j=>'<div class="hp20-card"><strong>'+c.esc(asDate(c,j.date))+' · '+c.esc(j.jobId?(A(s.jobs).find(i=>String(i.id)===j.jobId)?.name||txt('পুরোনো চাকরি','Archived job')):txt('প্রধান চাকরি','Main job'))+'</strong><p>'+c.esc(c.money(n(j.amount),/^[A-Z]{3}$/.test(j.currency||'')?j.currency:cur))+(j.note?' · '+c.esc(j.note):'')+'</p><div class="hp20-actions">'+btn('receipt-remove',txt('এন্ট্রি সরান','Remove receipt'),'data-p20-id="'+c.esc(j.id)+'"')+'</div></div>').join('');
+   container.innerHTML='<p class="hp20-note">'+txt('সমন্বয়ের জন্য লিখুন। এতে ওয়ালেটে টাকা যোগ হয় না। প্রকৃত আয় দেখাতে পুরোনো আয়–ব্যয়ের খাতা ব্যবহার করুন। পাওনা আপনার সেভ করা হাজিরা ও বেতনের নিয়ম থেকে নেওয়া।','Reconciliation only: receipts here do not add wallet cash. Use the existing ledger for actual income. Expectations use recorded attendance and saved pay rules.')+'</p>'+
+    '<div class="hp20-grid">'+summary+'</div>'+wrap(c,['চাকরি অনুযায়ী হিসাব','By job'],rows||empty(c))+
+    '<form data-p20-form="receipt" class="hp20-card"><h3>'+txt('হাতে পাওয়া বেতন লিখুন','Log pay received')+'</h3><p>'+c.esc(asMonth(c,m))+' · '+c.esc(cur)+'</p><div class="hp20-grid"><label>'+txt('চাকরি','Job')+' <select name="job"><option value="">'+txt('প্রধান চাকরি','Main job')+'</option>'+options+'</select></label><label>'+txt('প্রাপ্তির তারিখ','Date received')+' <input type="date" name="date" required value="'+today+'" max="'+today+'"></label><label>'+txt('পরিমাণ','Amount')+' <input type="number" name="amount" min=".01" max="100000000" step=".01" required inputmode="decimal"></label><label>'+txt('নোট','Note')+' <input name="note" maxlength="160"></label></div><div class="hp20-actions"><button>'+txt('লিখে রাখুন','Save receipt')+'</button></div></form>'+
+    wrap(c,['প্রাপ্তির তালিকা','Receipt history'],history||empty(c))+
+    '<div class="hp20-actions">'+btn('jobmanager',txt('চাকরি ও অগ্রিম খুলুন','Open jobs and advances'))+'</div>';
+   container.querySelector('[data-p20-form="receipt"]').addEventListener('submit',e=>{
+    e.preventDefault();const f=new FormData(e.target),jobId=String(f.get('job')||''),date=String(f.get('date')||''),amount=cents(f.get('amount'));
+    if((jobId&&!A(state(c).jobs).some(j=>String(j.id)===jobId))||!valid(date)||date>today||amount<=0||amount>1e10){c.toast(txt('বেতনের তথ্য ঠিক করে দিন।','Check the receipt details.'));return;}
+    const latest=A(c.db('salaryReceipts',[]));
+    if(latest.length>=5000){c.toast(txt('লগ পূর্ণ। আগে ব্যাকআপ নিন।','The receipt log is full. Back it up first.'));return;}
+    if(latest.some(j=>j.month===m&&j.date===date&&j.jobId===jobId&&j.currency===cur&&cents(j.amount)===amount)&&!confirm(txt('একই রকম প্রাপ্তি আগে আছে। আরেকটি আলাদা প্রাপ্তি সেভ করবেন?','A matching receipt exists. Save this only if it is a separate payment?')))return;
+    c.save('salaryReceipts',[...latest,{id:c.uid(),jobId,date,amount:major(amount),month:m,currency:cur,note:String(f.get('note')||'').trim().slice(0,160)}]);renderSalary(container,c);
+   });
+   for(const node of container.querySelectorAll('[data-p20="receipt-remove"]'))node.addEventListener('click',()=>{
+    if(!confirm(txt('এই সমন্বয়ের এন্ট্রি সরাবেন? ওয়ালেটের টাকা বদলাবে না।','Remove this receipt? Wallet cash is not affected.')))return;
+    c.save('salaryReceipts',A(c.db('salaryReceipts',[])).filter(x=>String(x.id)!==node.dataset.p20Id));renderSalary(container,c);
+   });
+   container.querySelector('[data-p20="jobmanager"]').addEventListener('click',()=>viewOriginal(c,'jobmanager',null,m));
+ }
+ function reply(action){try{const r=action();return typeof r==='string'?JSON.parse(r):r||{};}catch{return {};}}
+ function nativeBill(){return window.HisabBill15;}
+ function reminderDate(d,today){
+   if(d<today)return '';
+   return d;
+ }
+ function nativeTimeFuture(d){
+   const when=new Date(d+'T09:00:00').getTime();
+   return Number.isFinite(when)&&when>Date.now();
+ }
+ const defaultCoreKey='hisab-pro-data-v1';
+ function corePersist(s,api,predicate){
+   try{api.save();return !!predicate(JSON.parse(localStorage.getItem(defaultCoreKey)||'null'));}catch {return false;}
+ }
+ function setManagedBill(c,form){
+   const s=state(c),data=new FormData(form),name=String(data.get('billName')||'').trim().slice(0,80),amount=cents(data.get('amount')),day=Number(data.get('day')),category=c.t('বিল','Bills');
+   if(!name||amount<=0||amount>1e10||!Number.isInteger(day)||day<1||day>31)return false;
+   if(A(s.bills).some(b=>String(b.name).toLocaleLowerCase()===name.toLocaleLowerCase()&&cents(b.amount)===amount&&Number(b.dueDay)===day)){
+    c.toast(c.t('একই নামে ও পরিমাণে বিল আগে আছে। মূল বিলটি ব্যবহার করুন।','A bill with the same name, date and amount exists. Use the original.'));return false;
+   }
+   const id=c.uid(), row={id,name,amount:major(amount),dueDay:day,category,paidMonths:[]}, previous=s.bills;
+   s.bills=[...A(previous),row];
+   if(!corePersist(s,c.api,stored=>stored?.bills?.some(b=>b.id===id))){s.bills=previous;return false;}
+   try{c.save('managedBills',{...c.db('managedBills',{}),[id]:true});}
+   catch{c.toast(c.t('বিল সেভ, তবে লেজারে সরাসরি যোগের অপশন সেভ হয়নি।','Bill saved. Direct ledger posting could not be enabled.'));}
+   return true;
+ }
+ function possiblePrior(s,b,m){
+   return A(s.transactions).some(x=>x.type==='expense'&&(
+     String(x.reference||'')===billRef(b.id,m)||
+     (cents(x.amount)===cents(b.amount)&&monthOf(x.date)===m&&
+     (x.category===b.category||String((x.note||'')+' '+(x.party||'')).toLocaleLowerCase().includes(String(b.name).toLocaleLowerCase())))));
+ }
+ function postManaged(c,row,wallet,date){
+   const s=state(c),b=A(s.bills).find(x=>String(x.id)===row.id),ref=b&&billRef(b.id,row.month);
+   if(!b||!owns(c.db('managedBills',{}),b.id)||!valid(date)||date>c.today()||
+     !A(s.wallets).some(w=>String(w.id)===wallet)||cents(b.amount)<=0)return 'invalid';
+   if(A(b.paidMonths).includes(row.month)||A(s.transactions).some(x=>x.reference===ref))return 'already';
+   if(possiblePrior(s,b,monthOf(date))||possiblePrior(s,b,row.month))return 'match';
+   // A previous tab may already have made this posting; never author a second one.
+   let onDisk;
+   try{onDisk=JSON.parse(localStorage.getItem(defaultCoreKey)||'null');}catch{return 'reload';}
+   if(onDisk?.transactions?.some(x=>x.reference===ref)||onDisk?.bills?.find(x=>x.id===b.id)?.paidMonths?.includes(row.month))return 'already';
+   if(onDisk&&(JSON.stringify(onDisk.transactions)!==JSON.stringify(s.transactions)||JSON.stringify(onDisk.bills)!==JSON.stringify(s.bills)))return 'reload';
+   const record={id:c.uid(),date,type:'expense',category:b.category||'বিল',amount:major(cents(b.amount)),
+      note:b.name,method:'other',party:'',reference:ref,walletId:wallet,transferId:'',marketItems:[]};
+   const oldTx=s.transactions,oldPaid=b.paidMonths;
+   s.transactions=[...A(s.transactions),record];
+   b.paidMonths=[...A(b.paidMonths),row.month];
+   if(!corePersist(s,c.api,d=>d?.transactions?.some(x=>x.reference===ref&&x.id===record.id)&&d.bills?.find(x=>x.id===b.id)?.paidMonths?.includes(row.month))){
+     s.transactions=oldTx;b.paidMonths=oldPaid;return 'storage';
+   }
+   return 'ok';
+ }
+ function trackedStillDue(s,row,today){
+   const rowMonth=monthOf(row.date);
+   if(!mon(rowMonth)||row.date<today)return false;
+   return commitments(s,[rowMonth],today,false).some(x=>x.key===row.key&&x.date===row.date);
+ }
+ function reconcileReminders(talk=false){
+   const a=window.HisabProAPI, today=a?.todayDate?.();
+   if(!valid(today))return;
+   const prefs=hub.db('billReminders',{});
+   const next={...Object(prefs)}, s=a.state();let change=false;
+   for(const [id,item] of Object.entries(next)){
+    if(!item||!valid(item.date)||!trackedStillDue(s,{...item,key:id},today)){
+     if(item?.native){
+      if(!nativeBill()||reply(()=>nativeBill().cancel(id)).ok!==true)continue;
+     }
+     delete next[id];change=true;
+    }
+   }
+   if(change)try{hub.save('billReminders',next);}catch{}
+   if(!talk)return;
+   const active=Object.values(next).filter(row=>row&&row.date===today).length;
+   if(!active)return;
+   try{
+    const key='hisab-p20-bills-toast';
+    if(sessionStorage.getItem(key)===today)return;
+    sessionStorage.setItem(key,today);
+   }catch{}
+   a.toast(hub.t('আজকের বিল ক্যালেন্ডারে রিমাইন্ডার আছে।','You have reminders in today’s bill calendar.'));
+ }
+ function listBills(container,c){
+   const m=period(container,c),s=state(c),today=c.today(),cur=currency(s),active=monthOf(today)===m;
+   const end=active?addDays(today,6):last(m);
+   const months=active&&monthOf(end)!==m?[m,monthOf(end)]:[m];
+   const rows=commitments(s,months,today,active).filter(x=>x.month===m||active&&x.date<=end);
+   const attrs=o=>'data-p20-key="'+c.esc(o.key)+'"';
+   const reminderPrefs=c.db('billReminders',{}),managed=c.db('managedBills',{});
+   const bridge=nativeBill(),status=bridge?reply(()=>bridge.status()):{};
+   const format=(o)=>{
+    const names={bill:['মাসিক বিল','Monthly bill'],recurring:['নিয়মিত খরচ','Recurring expense'],debt:['কিস্তি / ধার–দেনা','Installment / debt'],invoice:['ইনভয়েস','Invoice']};
+    const enabled=owns(reminderPrefs,o.key),allow=!!reminderDate(o.date,today);
+    const reminderLabel=enabled?reminderPrefs[o.key]?.native?c.t('Android-এ রিমাইন্ডার সেট আছে','Android reminder armed'):c.t('অ্যাপের রিমাইন্ডার চালু','In-app reminder enabled'):'';
+    return '<article class="hp20-card"><small>'+label(c,names[o.kind])+' · '+c.esc(asDate(c,o.date))+'</small><h4>'+c.esc(o.name)+'</h4><p><strong>'+c.esc(balance(c,o.amount,cur))+'</strong> · '+(o.direction==='out'?c.t('দিতে হবে','To pay'):c.t('পেতে হবে','To receive'))+'</p>'+(reminderLabel?'<small>'+reminderLabel+'</small>':'')+'<div class="hp20-actions">'+
+      btn('original',c.t('মূল রেকর্ড খুলুন','Open original'),attrs(o))+
+      (o.kind==='bill'&&owns(managed,o.id)?btn('post-start',c.t('পরিশোধ লিখুন','Record payment'),attrs(o)):'')+
+      (allow||enabled?btn(enabled?'reminder-stop':'reminder-start',enabled?c.t('রিমাইন্ডার বন্ধ','Turn reminder off'):c.t('রিমাইন্ডার দিন','Set reminder'),attrs(o)):'')+'</div></article>';
+   };
+   const group=(name,items)=>wrap(c,name,items.length?'<div class="hp20-grid">'+items.map(format).join('')+'</div>':empty(c));
+   const groups=active?
+    group(['সময় পেরিয়েছে','Overdue'],rows.filter(x=>x.date<today))+
+    group(['আজ থেকে ৭ দিন','Next 7 days'],rows.filter(x=>x.date>=today&&x.date<=end))+
+    group(['মাসের বাকি দিন','Rest of the month'],rows.filter(x=>x.month===m&&x.date>end)):
+    group(['নির্বাচিত মাসের বাকি রেকর্ড','Outstanding records in this month'],rows);
+   container.innerHTML='<p class="hp20-note">'+c.t('বাকি বিল, কিস্তি ও ইনভয়েস। পুরোনো রেকর্ড তার নিজের পরিশোধ স্ক্রিনে খুলবে।','Outstanding bills, installments and invoices. Existing records open their original payment screen.')+
+    (bridge?' '+c.t('Android রিমাইন্ডার সাধারণত নির্ধারিত দিনের সকাল ৯টায়, ফোন দেরি করাতে পারে।','Android reminders target 9:00 AM on the due date; your phone may delay them.'):
+     ' '+c.t('এই সংস্করণে রিমাইন্ডার শুধু অ্যাপ খোলা থাকলে দেখা যাবে।','In this version, reminders appear in the app only.'))+'</p>'+
+    (bridge&&status.notifications===false?'<div class="hp20-actions">'+btn('permissions',c.t('বিলের নোটিফিকেশন অনুমতি','Allow bill notifications'))+'</div>':'')+
+    '<form data-p20-form="new-bill" class="hp20-card"><h3>'+c.t('মাসিক বিল যোগ করুন','Add a monthly bill')+'</h3><div class="hp20-grid"><label>'+c.t('বিলের নাম','Bill name')+' <input name="billName" maxlength="80" required></label><label>'+c.t('পরিমাণ','Amount')+' <input name="amount" type="number" min=".01" max="100000000" step=".01" required></label><label>'+c.t('মাসে কত তারিখ','Day of month')+' <input name="day" type="number" min="1" max="31" required></label></div><div class="hp20-actions"><button>'+c.t('বিল সেভ','Save bill')+'</button></div></form><div data-p20-pay-area></div>'+groups;
+   const chosen=key=>rows.find(x=>x.key===key);
+   container.querySelector('[data-p20-form="new-bill"]').addEventListener('submit',e=>{
+    e.preventDefault();
+    if(setManagedBill(c,e.currentTarget)){c.toast(c.t('বিল সেভ হয়েছে।','Bill saved.'));listBills(container,c);}
+    else c.toast(c.t('বিল সেভ হয়নি বা আগে থেকেই আছে।','The bill could not be saved or already exists.'));
+   });
+   for(const item of container.querySelectorAll('[data-p20]'))item.addEventListener('click',()=>{
+    const k=item.dataset.p20,o=chosen(item.dataset.p20Key);
+    if(k==='permissions'){try{bridge?.permission();}catch{}return;}
+    if(!o)return;
+    if(k==='original'){viewOriginal(c,route[o.kind],o.id,o.month,o.kind);return;}
+    if(k==='reminder-start'||k==='reminder-stop'){
+     try{
+      const all={...c.db('billReminders',{})};
+      if(k==='reminder-stop'){
+       if(all[o.key]?.native&&reply(()=>bridge?.cancel(o.key)).ok!==true){c.toast(c.t('Android রিমাইন্ডার বন্ধ করা যায়নি।','Could not cancel the Android reminder.'));return;}
+       delete all[o.key];c.save('billReminders',all);
+       c.toast(c.t('রিমাইন্ডার বন্ধ।','Reminder removed.'));
+      }else{
+       const date=reminderDate(o.date,today);
+       if(!date||Object.keys(all).length>=100){c.toast(c.t('রিমাইন্ডার দেওয়া যায়নি।','This reminder could not be added.'));return;}
+       const useNative=bridge&&nativeTimeFuture(date);
+       let nativeOk=false;
+       if(useNative)nativeOk=reply(()=>bridge.set(JSON.stringify({id:o.key,date,name:o.name.slice(0,100),time:'09:00',lang:c.t('bn','en')}))).ok===true;
+       try{c.save('billReminders',{...all,[o.key]:{date,name:o.name,native:nativeOk}});}
+       catch(error){if(nativeOk)reply(()=>bridge.cancel(o.key));throw error;}
+       c.toast(nativeOk?c.t('Android রিমাইন্ডার সেভ।','Android reminder saved.'):c.t('শুধু অ্যাপে রিমাইন্ডার সেভ।','In-app reminder saved only.'));
+      }
+      listBills(container,c);
+     }catch{c.toast(c.t('রিমাইন্ডার সেভ হয়নি।','The reminder was not saved.'));}
+     return;
+    }
+    if(k==='post-start'){
+     const area=container.querySelector('[data-p20-pay-area]'),b=A(state(c).bills).find(x=>String(x.id)===o.id);
+     if(!b)return;
+     area.innerHTML='<form class="hp20-card" data-p20-form="post"><h3>'+c.esc(o.name)+' · '+c.esc(asMonth(c,o.month))+'</h3><p>'+c.esc(balance(c,o.amount,cur))+'</p><p class="hp20-note">'+c.t('শুধু নতুন করে টাকা দিয়ে থাকলে লিখুন। খাতায় আগেই লিখে থাকলে মূল বিল খুলে পরিশোধ চিহ্নিত করুন।','Post only a newly made payment. If it is already in your ledger, mark it paid in the original bill instead.')+'</p><div class="hp20-grid"><label>'+c.t('ওয়ালেট','Wallet')+' <select required name="wallet"><option value="">'+c.t('নির্বাচন করুন','Select')+'</option>'+A(state(c).wallets).map(w=>'<option value="'+c.esc(w.id)+'">'+c.esc(w.name)+'</option>').join('')+'</select></label><label>'+c.t('পরিশোধের তারিখ','Payment date')+' <input name="date" type="date" value="'+today+'" max="'+today+'" required></label></div><label><input type="checkbox" name="checked" required> '+c.t('এই পেমেন্ট আগে খাতায় লিখিনি।','I have not already recorded this payment.')+'</label><div class="hp20-actions"><button>'+c.t('খরচ যোগ ও পরিশোধ চিহ্নিত','Post expense and mark paid')+'</button><button type="button" data-p20-dismiss>'+c.t('বাতিল','Cancel')+'</button></div></form>';
+     area.scrollIntoView({block:'nearest'});area.querySelector('select')?.focus({preventScroll:true});
+     area.querySelector('[data-p20-dismiss]').addEventListener('click',()=>{area.innerHTML='';});
+     area.querySelector('form').addEventListener('submit',event=>{
+      event.preventDefault();
+      const f=new FormData(event.currentTarget);
+      if(!f.has('checked'))return;
+      const result=postManaged(c,o,String(f.get('wallet')||''),String(f.get('date')||''));
+      if(result==='ok'){
+       reconcileReminders();
+       c.toast(c.t('খরচ একবার যোগ হয়েছে ও বিল পরিশোধ করা হয়েছে।','Expense posted once and bill marked paid.'));
+       c.api.render();
+      }else c.toast(result==='already'||result==='match'?
+       c.t('আগে পরিশোধ করা বা মিলতে পারে এমন খরচ আছে। মূল বিল ও খাতা দেখুন।','This bill is paid or a matching expense exists. Check the original bill and ledger.'):
+       c.t('পরিশোধ সেভ হয়নি। অ্যাপ আবার খুলে চেষ্টা করুন।','Payment was not saved. Reopen the app and try again.'));
+     });
+    }
+   });
+ }
+ for(const [name,initial] of [['salaryReceipts',[]],['paydayPlan',{}],['billReminders',{}],['managedBills',{}]])hub.db(name,initial);
+ hub.register({id:'planner',title:['মাসের টাকা-প্ল্যান','Monthly money plan'],summary:['আজকের নগদ আর আগামী দিনের অনুমান আলাদা।','See cash today separately from a future projection.'],glyph:'◈',mount:renderPlanner});
+ hub.register({id:'salary',title:['বেতন মিলানো','Pay reconciliation'],summary:['হাজিরা, অগ্রিম ও পাওয়া বেতন মিলান।','Reconcile attendance, advances and the pay you received.'],glyph:'≋',mount:renderSalary});
+ hub.register({id:'bills',title:['বিল ক্যালেন্ডার','Bill calendar'],summary:['বিল, কিস্তি ও ইনভয়েস তারিখ ধরে দেখুন।','See bills, installments and invoices by date.'],glyph:'▦',mount:listBills});
+ document.addEventListener('DOMContentLoaded',()=>reconcileReminders(true),{once:true});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reconcileReminders(true);});
+ document.addEventListener('click',e=>{if(e.target.closest?.('[data-action="bill-toggle"],[data-action="delete-bill"],[data-v13="apply-rule"],[data-v15][data-id]'))setTimeout(()=>reconcileReminders(),0);},true);
+})();

@@ -1,0 +1,13 @@
+/* Finance tools. Follow inherited Update 015 theme tokens. */
+.hp20-report-preview .report-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px;margin-block:14px}
+.hp20-report-preview .report-metrics>div{min-width:0;border:1px solid currentColor;border-radius:9px;padding:9px;display:grid;gap:4px}
+.hp20-report-preview .report-metrics strong{font-size:clamp(.96rem,4.5vw,1.2rem);line-height:1.2;overflow-wrap:anywhere}
+.hp20-report-preview .report-metrics span,.hp20-report-preview .report-note{font-size:.86rem}
+.hp20-report-preview th,.hp20-report-preview td{padding:.45rem .35rem;overflow-wrap:anywhere;border-bottom:1px solid currentColor}
+.hp20-report-preview th:first-child,.hp20-report-preview td:first-child{text-align:start}
+.hp20-report-preview th:last-child,.hp20-report-preview td:last-child{text-align:end}
+.hp20-report-preview table{width:100%;border-collapse:collapse}
+.hp20-report-preview header p,.hp20-report-preview footer{font-size:.82rem}
+[data-hp20-sale-list] .hp20-card{margin-block:.65rem}
+[data-hp20-remit-form] label{display:grid;gap:.35rem;min-width:0}
+[data-hp20-remit-form] input,[data-hp20-remit-form] select{width:100%;min-width:0}

@@ -230,7 +230,7 @@ JSON রিস্টোর|Restore JSON backup
  };
  const noTranslate='[data-hp19-localized],[data-hp19-clock],[data-edit="transaction"],.hp16-entry-title,.record-title,.record-subtitle,[contenteditable],textarea,svg,script,style';
  function translate(scope){
-  if(lang!=='en'||!scope||scope.nodeType!==1||scope.closest(noTranslate))return;
+  if(window.HisabLocale15||lang!=='en'||!scope||scope.nodeType!==1||scope.closest(noTranslate))return;
   for(const el of [scope,...scope.querySelectorAll('[aria-label],[title],[placeholder]')]){
    if(el.closest(noTranslate))continue;
    for(const attr of ['aria-label','title','placeholder']){
