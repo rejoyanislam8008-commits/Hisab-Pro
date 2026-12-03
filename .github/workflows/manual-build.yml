@@ -275,6 +275,90 @@ jobs:
               '</style></resources>',encoding='utf-8')
           print('Installed Royal foreground location and launcher appearance after the prayer overlay.')
           PYROYAL
+      - name: Install Update 014 location and per-prayer exact alarms
+        shell: bash
+        run: |
+          python3 - <<'PYPRAYER14'
+          from pathlib import Path
+          import base64
+          import hashlib
+          import json
+          import re
+          import xml.etree.ElementTree as ET
+
+          source_root = Path('android/app/src/main')
+          asset = Path('dist/assets/hisab-prayer-014-native.json')
+          if not asset.is_file():
+              print('No Hisab Pro 014 alarm extension; previous Android build behavior is unchanged.')
+              raise SystemExit(0)
+
+          def decode(record, name):
+              value = record[name]
+              if set(value) != {'base64', 'sha256'}:
+                  raise SystemExit('Unexpected source metadata for ' + name)
+              raw = base64.b64decode(value['base64'], validate=True)
+              if len(raw) > 42000 or hashlib.sha256(raw).hexdigest() != value['sha256']:
+                  raise SystemExit('Checksum failed for ' + name)
+              return raw
+
+          bundle = json.loads(asset.read_text(encoding='utf-8'))
+          if set(bundle) != {'type','files'} or bundle['type'] != 'hisab-pro-prayer-014-v1':
+              raise SystemExit('Unexpected Hisab Pro 014 alarm extension format')
+          files = bundle['files']
+          names = {'HisabPrayer14.java', 'HisabLocationBridge.java', 'ic_hisab_prayer_status.xml'}
+          if set(files) != names:
+              raise SystemExit('Unexpected Hisab Pro 014 alarm extension artifacts')
+          payload = {k: decode(files,k) for k in names}
+          icon = ET.fromstring(payload['ic_hisab_prayer_status.xml'])
+          if icon.tag != 'vector':
+              raise SystemExit('Expected prayer notification vector')
+
+          pkg = source_root / 'java/com/hisabpro/finance'
+          activity = pkg / 'MainActivity.java'
+          java = activity.read_text(encoding='utf-8')
+          binding = [
+              'webView.addJavascriptInterface(new HisabLocationBridge(this, webView), "HisabProLocation");',
+              'webView.addJavascriptInterface(new HisabPrayer14(this, webView), "HisabPrayer14");',
+          ]
+          missing = [line for line in binding if line not in java]
+          if missing:
+              pattern = r'(?m)^([ \t]*)webView\.loadUrl\(\s*[^;\n]+\);'
+              java, count = re.subn(pattern, lambda m: ''.join(m[1]+line+'\n' for line in missing)+m[0], java, count=1)
+              if count != 1:
+                  raise SystemExit('Cannot attach the Hisab Pro 014 location and alarm bridge.')
+
+          manifest = source_root / 'AndroidManifest.xml'
+          ns = 'http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android',ns)
+          a = lambda attr: '{'+ns+'}'+attr
+          doc = ET.parse(manifest)
+          root = doc.getroot()
+          app = root.find('application')
+          if app is None:
+              raise SystemExit('Android application manifest is missing')
+          permissions = {element.get(a('name')) for element in root.findall('uses-permission')}
+          for permission in ('INTERNET','ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION','POST_NOTIFICATIONS',
+                             'SCHEDULE_EXACT_ALARM','RECEIVE_BOOT_COMPLETED'):
+              qualified = 'android.permission.'+permission
+              if qualified not in permissions:
+                  root.insert(0, ET.Element('uses-permission', {a('name'):qualified}))
+          receiver_name = 'com.hisabpro.finance.HisabPrayer14$Receiver'
+          if not any(receiver.get(a('name')) == receiver_name for receiver in app.findall('receiver')):
+              receiver = ET.SubElement(app,'receiver',{a('name'):receiver_name,a('exported'):'false'})
+              filters = ET.SubElement(receiver,'intent-filter')
+              for action in ('android.intent.action.BOOT_COMPLETED','android.intent.action.MY_PACKAGE_REPLACED',
+                             'android.intent.action.TIME_SET','android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED'):
+                  ET.SubElement(filters,'action',{a('name'):action})
+
+          drawable = source_root / 'res/drawable'
+          drawable.mkdir(parents=True,exist_ok=True)
+          for name in ('HisabPrayer14.java','HisabLocationBridge.java'):
+              (pkg/name).write_bytes(payload[name])
+          (drawable/'ic_hisab_prayer_status.xml').write_bytes(payload['ic_hisab_prayer_status.xml'])
+          activity.write_text(java,encoding='utf-8')
+          doc.write(manifest,encoding='utf-8',xml_declaration=True)
+          print('Installed Hisab Pro 014 exact prayer alarms, notification icon, and foreground location bridge.')
+          PYPRAYER14
       - name: Bundle offline CC0 adhan recording (verify license source)
         shell: bash
         run: |
