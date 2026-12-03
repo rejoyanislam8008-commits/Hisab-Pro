@@ -1,5 +1,5 @@
-const CACHE_NAME = 'hisab-pro-v1.2.2';
-const APP_FILES = ['./', './index.html', './styles.css', './app.js', './v11.js', './v11.css', './v12.js', './v12.css', './v121.js', './v121.css', './v122.js', './v122.css', './manifest.webmanifest', './assets/logo.svg', './assets/app-icon.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/avatar.svg'];
+const CACHE_NAME = 'hisab-pro-v1.3.1-editorial';
+const APP_FILES = ['./', './index.html', './styles.css', './app.js', './v11.js', './v11.css', './v12.js', './v12.css', './v121.js', './v121.css', './v122.js', './v122.css', './v13.js', './v13.css', './v131.js', './v131.css', './manifest.webmanifest', './assets/logo.svg', './assets/app-icon.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/avatar.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
 });

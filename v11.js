@@ -115,7 +115,7 @@
     el('#app-main')?.insertAdjacentHTML('beforeend',section('ডাউনলোডযোগ্য রিপোর্ট','আপনার হিসাবের PDF ফাইল তৈরি করুন',body));
   }
   function showSettings(){
-    const body=`<div class="v11-line"><div class="v11-line-main"><b>অ্যাপের সংস্করণ</b><small>Hisab Pro v1.1 · Offline-first</small></div><strong>1.1</strong></div>
+    const body=`<div class="v11-line"><div class="v11-line-main"><b>অ্যাপের সংস্করণ</b><small>Hisab Pro v1.3 · Offline-first</small></div><strong>1.3</strong></div>
       <div class="v11-line"><div class="v11-line-main"><b>আগের হিসাব সংরক্ষিত</b><small>v1.0 থেকে একই ডেটা স্টোরেজ ব্যবহার করা হয়।</small></div><span>✓</span></div>
       <p class="v11-footnote">নতুন কিস্তি, বোনাস, বাজেট ও সঞ্চয়ের রেকর্ড JSON ব্যাকআপে রাখা হয়। ব্রাউজারের ডেটা মুছলে তথ্য হারাতে পারেন; আপডেটের আগে JSON ব্যাকআপ নিন।</p>`;
     el('#app-main')?.insertAdjacentHTML('beforeend',section('v1.1 আপডেট তথ্য','নতুন ফিচার, পুরোনো হিসাব অক্ষত',body));
@@ -212,7 +212,7 @@
         y+=47;
       });
       g.strokeStyle='#bcd2ce';g.beginPath();g.moveTo(44,1221);g.lineTo(856,1221);g.stroke();
-      g.font='17px system-ui, sans-serif';g.fillStyle='#50706a';g.fillText(`Hisab Pro v1.1 · ${new Date().toLocaleDateString('bn-BD')}`,55,1250);
+      g.font='17px system-ui, sans-serif';g.fillStyle='#50706a';g.fillText(`Hisab Pro v1.3 · ${new Date().toLocaleDateString('bn-BD')}`,55,1250);
       g.fillText(`${index+1} / ${sets.length}`,785,1250);
       if(index===0&&rows.length>maxRows){g.fillStyle='#ac543b';g.font='17px system-ui, sans-serif';g.fillText(`রেকর্ড বেশি: প্রথম ${maxRows} টি PDF-এ আছে; পূর্ণ তথ্য JSON ব্যাকআপে নিন।`,54,1208);}
       return c;

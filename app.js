@@ -79,7 +79,7 @@
     salaryAdjustments:[],debtPayments:[],savingMovements:[],
     budgets:{},categoryBudgets:{},
     wallets:[{id:DEFAULT_WALLET_ID,name:'নগদ টাকা',openingBalance:0,kind:'cash'}],
-    transfers:[],dashboardPrefs:{compact:true,order:['wallets','cashflow','budget','shortcuts','recent'],hidden:[]}
+    transfers:[],familyMembers:[],recurringRules:[],remittances:[],dashboardPrefs:{compact:true,order:['wallets','cashflow','budget','shortcuts','recent'],hidden:[]}
   });
   const validate = data => {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('ফাইলের তথ্য সঠিক নয়');
@@ -102,6 +102,9 @@
       categoryBudgets: data.categoryBudgets&&typeof data.categoryBudgets==='object'&&!Array.isArray(data.categoryBudgets)?Object.fromEntries(Object.entries(data.categoryBudgets).filter(([m,v])=>/^\d{4}-\d{2}$/.test(m)&&v&&typeof v==='object'&&!Array.isArray(v)).map(([m,c])=>[m,Object.fromEntries(Object.entries(c).filter(([k,v])=>k.length<60&&Number.isFinite(Number(v))&&Number(v)>=0).map(([k,v])=>[k,Number(v)]))])): {},
       wallets: (()=>{const arr=Array.isArray(data.wallets)?data.wallets.slice(0,75):[];const rows=arr.filter(w=>w&&w.id&&w.name).map(w=>({id:String(w.id).slice(0,90),name:String(w.name).slice(0,55),openingBalance:asAmount(w.openingBalance),kind:['cash','bank','mobile','other'].includes(w.kind)?w.kind:'other'}));if(!rows.some(w=>w.id===DEFAULT_WALLET_ID))rows.unshift({id:DEFAULT_WALLET_ID,name:'নগদ টাকা',openingBalance:0,kind:'cash'});return rows;})(),
       transfers:arr('transfers').filter(x=>x&&x.fromId&&x.toId&&x.fromId!==x.toId&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)).map(x=>({id:String(x.id||nextId()),fromId:String(x.fromId).slice(0,90),toId:String(x.toId).slice(0,90),date:x.date,amount:asAmount(x.amount),fee:asAmount(x.fee),note:String(x.note||'').slice(0,200)})),
+      familyMembers:arr('familyMembers').filter(x=>x&&x.name).map(x=>({id:String(x.id||nextId()).slice(0,90),name:String(x.name).slice(0,65),relation:String(x.relation||'পরিবার').slice(0,50)})),
+      recurringRules:arr('recurringRules').filter(x=>x&&x.title).map(x=>({id:String(x.id||nextId()).slice(0,90),title:String(x.title).slice(0,90),amount:asAmount(x.amount),day:Math.max(1,Math.min(31,Math.floor(number(x.day,1)))),category:String(x.category||'বিল').slice(0,50),walletId:String(x.walletId||DEFAULT_WALLET_ID).slice(0,90),enabled:x.enabled!==false,note:String(x.note||'').slice(0,180)})),
+      remittances:arr('remittances').filter(x=>x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date)).map(x=>({id:String(x.id||nextId()).slice(0,90),date:x.date,recipient:String(x.recipient||'').slice(0,80),amount:asAmount(x.amount),fee:asAmount(x.fee),rate:asAmount(x.rate),received:asAmount(x.received),walletId:String(x.walletId||DEFAULT_WALLET_ID).slice(0,90),txId:String(x.txId||'').slice(0,90),note:String(x.note||'').slice(0,180)})),
       dashboardPrefs:(()=>{const d=data.dashboardPrefs&&typeof data.dashboardPrefs==='object'?data.dashboardPrefs:{};return {compact:!!d.compact,order:Array.isArray(d.order)?[...new Set(d.order.filter(x=>['wallets','cashflow','budget','shortcuts','recent'].includes(x)))]:['wallets','cashflow','budget','shortcuts','recent'],hidden:Array.isArray(d.hidden)?d.hidden.filter(x=>['wallets','cashflow','budget','shortcuts','recent'].includes(x)):[]};})()
     };
   };
@@ -187,7 +190,7 @@
     const renderers={home:renderHome,attendance:renderAttendance,ledger:renderLedger,reports:renderReports,more:renderMore,debts:renderDebts,bills:renderBills,goals:renderGoals,budget:renderBudget,calculator:renderCalculator,settings:renderSettings};
     $('#app-main').innerHTML=(renderers[ui.view]||renderHome)();
     $('#bottom-nav').innerHTML=navMarkup();
-    const n=notifyCount();$('#notification-icon').innerHTML=icon('bell',26);$('#settings-icon').innerHTML=icon('settings',26);$('#notification-badge').textContent=n;$('#notification-badge').hidden=n===0;if(window.HisabProV11?.onRender)window.HisabProV11.onRender();if(window.HisabProV12?.onRender)window.HisabProV12.onRender();if(window.HisabProV121?.onRender)window.HisabProV121.onRender();if(window.HisabProV122?.onRender)window.HisabProV122.onRender();
+    const n=notifyCount();$('#notification-icon').innerHTML=icon('bell',26);$('#settings-icon').innerHTML=icon('settings',26);$('#notification-badge').textContent=n;$('#notification-badge').hidden=n===0;if(window.HisabProV11?.onRender)window.HisabProV11.onRender();if(window.HisabProV12?.onRender)window.HisabProV12.onRender();if(window.HisabProV121?.onRender)window.HisabProV121.onRender();if(window.HisabProV122?.onRender)window.HisabProV122.onRender();if(window.HisabProV13?.onRender)window.HisabProV13.onRender();if(window.HisabProV131?.onRender)window.HisabProV131.onRender();
   }
   const field = (name,label,input,full=false) => `<div class="field ${full?'full':''}"><label for="form-${name}">${label}</label>${input.replace(' id="',` id="form-`)}</div>`;
   const inp = (name,type,value,attrs='') => `<input id="${name}" name="${name}" type="${type}" value="${esc(value)}" ${attrs}>`;
@@ -245,7 +248,7 @@
   }
   const closeModal = () => {$('#modal-root').innerHTML='';ui.modal=null;document.body.style.overflow=''};
   function navigate(view){
-    if(!['home','attendance','ledger','reports','more','debts','bills','goals','budget','calculator','settings','wallets','market','find','backup','customize'].includes(view))return;
+    if(!['home','attendance','ledger','reports','more','debts','bills','goals','budget','calculator','settings','wallets','market','find','backup','customize','familyhub'].includes(view))return;
     closeModal();ui.view=view;ui.search='';ui.filter='all';render();window.scrollTo({top:0,behavior:'instant'});
   }
   function submitForm(form){
@@ -317,7 +320,7 @@
     if(!window.confirm('এই রেকর্ডটি স্থায়ীভাবে মুছে ফেলতে চান?'))return;
     state[k]=state[k].filter(x=>x.id!==id);if(kind==='debt')state.debtPayments=(state.debtPayments||[]).filter(x=>x.debtId!==id);if(kind==='goal')state.savingMovements=(state.savingMovements||[]).filter(x=>x.goalId!==id);save();closeModal();render();showToast('রেকর্ড মুছে ফেলা হয়েছে');
   }
-  function resetData(){return {version:1,demo:false,profile:{...state.profile,dailyWage:0,monthlyBudget:0},attendance:[],transactions:[],debts:[],bills:[],goals:[],salaryAdjustments:[],debtPayments:[],savingMovements:[],budgets:{},categoryBudgets:{},wallets:[{id:DEFAULT_WALLET_ID,name:'নগদ টাকা',openingBalance:0,kind:'cash'}],transfers:[],dashboardPrefs:{compact:false,order:['wallets','cashflow','budget','shortcuts','recent'],hidden:[]}}}
+  function resetData(){return {version:1,demo:false,profile:{...state.profile,dailyWage:0,monthlyBudget:0},attendance:[],transactions:[],debts:[],bills:[],goals:[],salaryAdjustments:[],debtPayments:[],savingMovements:[],budgets:{},categoryBudgets:{},wallets:[{id:DEFAULT_WALLET_ID,name:'নগদ টাকা',openingBalance:0,kind:'cash'}],transfers:[],familyMembers:[],recurringRules:[],remittances:[],dashboardPrefs:{compact:false,order:['wallets','cashflow','budget','shortcuts','recent'],hidden:[]}}}
   function downloadBackup(){
     const payload={...state,exportedAt:new Date().toISOString(),app:'Hisab Pro',version:1};
     // The Android APK uses its native Save As dialog; browser/PWA uses Blob download.

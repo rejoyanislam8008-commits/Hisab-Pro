@@ -58,7 +58,7 @@
       ${card('ওয়ালেট ট্রান্সফারের ইতিহাস','ট্রান্সফার আয় বা খরচ নয়',transfers||empty('এখনো ট্রান্সফার করেননি।'))}
       ${notice}</div>`;
   }
-  function pageHeader(name,desc){return `<div class="v12-page-head"><span class="v12-version">HISAB PRO · V1.2.2</span><h1>${name}</h1><p>${desc}</p><nav class="v12-mini-nav" aria-label="Hisab Pro নতুন ফিচার">${go('wallets','💳 ওয়ালেট','secondary')}${go('market','🛒 বাজার','secondary')}${go('find','🔎 খোঁজ','secondary')}${go('backup','🛡️ ব্যাকআপ','secondary')}${go('customize','✨ সাজান','secondary')}</nav></div>`}
+  function pageHeader(name,desc){return `<div class="v12-page-head"><span class="v12-version">HISAB PRO · V1.3</span><h1>${name}</h1><p>${desc}</p><nav class="v12-mini-nav" aria-label="Hisab Pro নতুন ফিচার">${go('wallets','💳 ওয়ালেট','secondary')}${go('market','🛒 বাজার','secondary')}${go('find','🔎 খোঁজ','secondary')}${go('backup','🛡️ ব্যাকআপ','secondary')}${go('customize','✨ সাজান','secondary')}</nav></div>`}
   function showMarket(){
     const purchases=recent(state().transactions.filter(x=>x.marketItems?.length),50);
     const m=purchases.filter(x=>x.date.startsWith(nowMonth()));
@@ -113,9 +113,9 @@
       shortcuts:()=>`<div class="v12-quick">${go('wallets','💳 ওয়ালেট')}${go('market','🛒 বাজার')}${go('find','🔎 সার্চ')}${go('backup','🛡️ ব্যাকআপ')}</div>`,
       recent:()=>`<div class="v12-recent"><b>সাম্প্রতিক লেনদেন</b>${recent(state().transactions,3).map(x=>row(safe(x.category),`${fdate(x.date)} · ${safe(walletName(walletOf(x)))}`,amount(x.amount))).join('')||empty('এখনো লেনদেন নেই')}</div>`
     };
-    return `<div class="v12-home ${p.compact?'compact':''}"><div class="v12-home-head"><div><span>PREMIUM FINANCE · V1.2</span><h2>আমার স্মার্ট হিসাব</h2><small>নতুন ওয়ালেট • বাজার • সার্চ • নিরাপদ ডেটা</small></div>${go('customize','⚙ সাজান','outline')}</div><div class="v12-home-grid">${p.order.filter(k=>!p.hidden.includes(k)).map(k=>cards[k]()).join('')}</div></div>`;
+    return `<div class="v12-home ${p.compact?'compact':''}"><div class="v12-home-head"><div><span>PREMIUM FINANCE · V1.3</span><h2>আমার স্মার্ট হিসাব</h2><small>নতুন ওয়ালেট • বাজার • সার্চ • নিরাপদ ডেটা</small></div>${go('customize','⚙ সাজান','outline')}</div><div class="v12-home-grid">${p.order.filter(k=>!p.hidden.includes(k)).map(k=>cards[k]()).join('')}</div></div>`;
   }
-  function shortcuts(){return card('Hisab Pro v1.2.1','নতুন টুলস',`<div class="v12-tools">${go('wallets','💳 মাল্টি ওয়ালেট')}${go('market','🛒 বাজারের হিসাব')}${go('find','🔎 সব লেনদেন')}${go('backup','🛡️ ব্যাকআপ')}${go('customize','✨ ড্যাশবোর্ড সাজান')}</div>`)}
+  function shortcuts(){return card('Hisab Pro v1.3','নতুন টুলস',`<div class="v12-tools">${go('wallets','💳 মাল্টি ওয়ালেট')}${go('market','🛒 বাজারের হিসাব')}${go('find','🔎 সব লেনদেন')}${go('backup','🛡️ ব্যাকআপ')}${go('customize','✨ ড্যাশবোর্ড সাজান')}</div>`)}
   function onRender(){
     const main=$('#app-main');if(!main)return;
     document.querySelectorAll('.v12-home,.v12-tools-panel,.v12-extra').forEach(n=>n.remove());
@@ -127,7 +127,7 @@
       if(first)first.insertAdjacentHTML('beforebegin',html);else main.insertAdjacentHTML('afterbegin',html);
     }
     if(['more','ledger','settings'].includes(ui().view))main.insertAdjacentHTML('beforeend',`<div class="v12-tools-panel">${shortcuts()}</div>`);
-    if(ui().view==='settings')main.insertAdjacentHTML('beforeend',`<div class="v12-extra">${card('Hisab Pro v1.2.1','অফলাইন মাল্টি ওয়ালেট ও স্মার্ট ব্যাকআপ',`<p class="v12-note">সংস্করণ ১.২ · পুরোনো ডেটা একই JSON স্টোরেজে সংরক্ষিত। পুরোনো হিসাব না মুছে নতুন ওয়ালেট ও ট্রান্সফার যুক্ত হয়েছে।</p>`)}</div>`);
+    if(ui().view==='settings')main.insertAdjacentHTML('beforeend',`<div class="v12-extra">${card('Hisab Pro v1.3','অফলাইন মাল্টি ওয়ালেট ও স্মার্ট ব্যাকআপ',`<p class="v12-note">সংস্করণ ১.২ · পুরোনো ডেটা একই JSON স্টোরেজে সংরক্ষিত। পুরোনো হিসাব না মুছে নতুন ওয়ালেট ও ট্রান্সফার যুক্ত হয়েছে।</p>`)}</div>`);
   }
   function modal(title,form){closeModal();activeModal=title;const root=document.createElement('div');root.id='v12-modal';root.innerHTML=`<div class="v12-shade"><section class="v12-dialog" role="dialog" aria-modal="true" aria-label="${safe(title)}"><div class="v12-dialog-head"><h2>${safe(title)}</h2>${btn('close-modal','✕','mini')}</div>${form}</section></div>`;document.body.append(root);document.body.style.overflow='hidden';root.querySelector('input,select,button')?.focus({preventScroll:true});}
   function closeModal(){const root=$('#v12-modal');root?.remove();activeModal=null;document.body.style.overflow='';}
