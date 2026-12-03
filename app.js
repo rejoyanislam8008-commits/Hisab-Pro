@@ -202,7 +202,7 @@
     const renderers={home:renderHome,attendance:renderAttendance,ledger:renderLedger,reports:renderReports,more:renderMore,debts:renderDebts,bills:renderBills,goals:renderGoals,budget:renderBudget,calculator:renderCalculator,settings:renderSettings};
     $('#app-main').innerHTML=(renderers[ui.view]||renderHome)();
     $('#bottom-nav').innerHTML=navMarkup();
-    const n=notifyCount();$('#notification-icon').innerHTML=icon('bell',26);$('#settings-icon').innerHTML=icon('settings',26);$('#notification-badge').textContent=n;$('#notification-badge').hidden=n===0;if(window.HisabProV11?.onRender)window.HisabProV11.onRender();if(window.HisabProV12?.onRender)window.HisabProV12.onRender();if(window.HisabProV121?.onRender)window.HisabProV121.onRender();if(window.HisabProV122?.onRender)window.HisabProV122.onRender();if(window.HisabProV13?.onRender)window.HisabProV13.onRender();if(window.HisabProV131?.onRender)window.HisabProV131.onRender();if(window.HisabProV132?.onRender)window.HisabProV132.onRender();if(window.HisabProV14?.onRender)window.HisabProV14.onRender();if(window.HisabProV15?.onRender)window.HisabProV15.onRender();
+    const n=notifyCount();$('#notification-icon').innerHTML=icon('bell',26);$('#settings-icon').innerHTML=icon('settings',26);$('#notification-badge').textContent=n;$('#notification-badge').hidden=n===0;if(window.HisabProV11?.onRender)window.HisabProV11.onRender();if(window.HisabProV12?.onRender)window.HisabProV12.onRender();if(window.HisabProV121?.onRender)window.HisabProV121.onRender();if(window.HisabProV122?.onRender)window.HisabProV122.onRender();if(window.HisabProV13?.onRender)window.HisabProV13.onRender();if(window.HisabProV131?.onRender)window.HisabProV131.onRender();if(window.HisabProV132?.onRender)window.HisabProV132.onRender();if(window.HisabProV14?.onRender)window.HisabProV14.onRender();if(window.HisabProV15?.onRender)window.HisabProV15.onRender();if(window.HisabProV16?.onRender)window.HisabProV16.onRender();
   }
   const field = (name,label,input,full=false) => `<div class="field ${full?'full':''}"><label for="form-${name}">${label}</label>${input.replace(' id="',` id="form-`)}</div>`;
   const inp = (name,type,value,attrs='') => `<input id="${name}" name="${name}" type="${type}" value="${esc(value)}" ${attrs}>`;
@@ -260,7 +260,7 @@
   }
   const closeModal = () => {$('#modal-root').innerHTML='';ui.modal=null;document.body.style.overflow=''};
   function navigate(view){
-    if(!['home','attendance','ledger','reports','more','debts','bills','goals','budget','calculator','settings','wallets','market','find','backup','customize','familyhub','jobmanager','business'].includes(view))return;
+    if(!['home','attendance','ledger','reports','more','debts','bills','goals','budget','calculator','settings','wallets','market','find','backup','customize','familyhub','jobmanager','business','prayer'].includes(view))return;
     closeModal();ui.view=view;ui.search='';ui.filter='all';render();window.scrollTo({top:0,behavior:'instant'});
   }
   function submitForm(form){
