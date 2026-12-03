@@ -4,7 +4,7 @@
 const hub=window.Hisab15;if(!hub)return;
 const CORE='hisab-pro-data-v1',UNDO='hisab-pro-015:before-restore', VERSION=2;
 const MAX=4200000;
-const KEYS=['rent.v1','salaryReceipts','paydayPlan','remit','managedBills'];
+const KEYS=['rent.v1','salaryReceipts','paydayPlan','remit','managedBills','attendance16Days'];
 const states=['present','half','absent','leave'],txTypes=['income','expense','saving-in','saving-out'];
 const own=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
 const plain=o=>o!==null&&typeof o==='object'&&!Array.isArray(o);
@@ -37,6 +37,8 @@ function coreOK(f){
 function modulesOK(m){
  if(!plain(m)||Object.keys(m).some(k=>!KEYS.includes(k)))fail('format');
  clean(m);
+ const duty=m.attendance16Days;
+ if(duty!==undefined&&(!plain(duty)||!plain(duty.records)||!plain(duty.suppressed)||Object.entries(duty.records).some(([d,r])=>!date(d)||!plain(r)||!finite(r.hours)||!finite(r.rate)||!['present','off','absent','leave','half'].includes(r.status))||Object.entries(duty.suppressed).some(([d,v])=>!date(d)||v!==true)))fail('format');
  const r=m['rent.v1'];
  if(r!==undefined&&window.HisabRent15?.validate&&!window.HisabRent15.validate(r))fail('rent');
  if(m.salaryReceipts!==undefined&&(!Array.isArray(m.salaryReceipts)||m.salaryReceipts.some(x=>!plain(x)||!month(x.month)||!date(x.date)||!finite(x.amount))))fail('format');
@@ -71,6 +73,8 @@ function writeRestore(source,persistUndo){
  const core={...source.core};delete core.app;delete core.exportedAt;
  const updates=[[CORE,JSON.stringify(core)]];
  if(!source.old)for(const k of KEYS)updates.push([hub.prefix+k,own(source.modules,k)?JSON.stringify(source.modules[k]):null]);
+ const dutySettings=localStorage.getItem(hub.prefix+'attendance16Settings');
+ if(dutySettings!==null)updates.push([hub.prefix+'attendance16Settings',JSON.stringify({...JSON.parse(dutySettings),enabled:false})]);
  updates.push([hub.prefix+'billReminders',null]);
  if(persistUndo)updates.unshift([UNDO,JSON.stringify(snapshot())]);
  const stash=updates.map(([k])=>[k,localStorage.getItem(k)]);
@@ -92,7 +96,7 @@ function download(data,file){
 hub.register({id:'backup',title:['ব্যাকআপ ও রিস্টোর প্রিভিউ','Backup & restore preview'],summary:['পুরোনো হিসাব বদলানোর আগে ফাইলের সারাংশ দেখুন','Review the backup before replacing your records'],noMonth:true,mount(container,c){
  const {t,esc,today}=c;
  let source=null,baseName='';
- container.innerHTML='<section class="hp20-card"><h2>'+t('এই ফোনের ব্যাকআপ','Back up this device')+'</h2><p>'+t('ফাইলে পুরোনো হিসাব, মেস, বেতন-পাওনা ও নতুন রেমিট্যান্স থাকবে। PIN, লোকেশন ও বিলের রিমাইন্ডার থাকবে না।','Includes existing accounts, shared rent, pay reconciliation and new remittances. Excludes PIN, location and active bill reminders.')+'</p><div class="hp20-actions"><button type="button" data-hp20-backup-export>'+t('JSON ব্যাকআপ সেভ করুন','Save JSON backup')+'</button><button type="button" data-hp20-backup-undo hidden>'+t('আগের লোকাল কপি দেখুন','Preview previous local copy')+'</button></div></section>'+
+ container.innerHTML='<section class="hp20-card"><h2>'+t('এই ফোনের ব্যাকআপ','Back up this device')+'</h2><p>'+t('ফাইলে পুরোনো হিসাব, মেস, অটো হাজিরা, বেতন-পাওনা ও রেমিট্যান্স থাকবে। PIN, লোকেশন বা চালু রিমাইন্ডার থাকবে না। রিস্টোরের পর অটো হাজিরা আবার চালু করতে হবে।','Includes existing accounts, shared rent, auto attendance, pay reconciliation and remittances. Excludes PIN, location and active reminders. Re-enable automatic attendance after a restore.')+'</p><div class="hp20-actions"><button type="button" data-hp20-backup-export>'+t('JSON ব্যাকআপ সেভ করুন','Save JSON backup')+'</button><button type="button" data-hp20-backup-undo hidden>'+t('আগের লোকাল কপি দেখুন','Preview previous local copy')+'</button></div></section>'+
  '<section class="hp20-card"><h2>'+t('রিস্টোরের আগে দেখে নিন','Review before restoring')+'</h2><label>'+t('ব্যাকআপ JSON ফাইল বেছে নিন','Choose a backup JSON file')+'<input type="file" data-hp20-backup-file accept=".json,application/json"></label><div data-hp20-backup-preview></div><p class="hp20-note" data-hp20-backup-status role="status" hidden></p></section>';
  const panel=container.querySelector('[data-hp20-backup-preview]');
  const status=container.querySelector('[data-hp20-backup-status]');
@@ -119,13 +123,13 @@ hub.register({id:'backup',title:['ব্যাকআপ ও রিস্টো�
  container.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.matches('[data-hp20-backup-export]')){
-   try{download(snapshot(),'Hisab-Pro-015-backup-'+today()+'.json');say(t('ফাইল সেভ করার অপশন খোলা হয়েছে।','The save option was opened.'));}catch{err();}
+   try{download(snapshot(),'Hisab-Pro-016-backup-'+today()+'.json');say(t('ফাইল সেভ করার অপশন খোলা হয়েছে।','The save option was opened.'));}catch{err();}
   }else if(b.matches('[data-hp20-backup-undo]')){
    try{show(previous(),t('রিস্টোরের আগের লোকাল কপি','Local pre-restore copy'));}catch{err();}
   }else if(b.matches('[data-hp20-backup-restore]')&&source){
    if(!window.confirm(t('নিশ্চিত? ফাইলটি বর্তমান হিসাবের জায়গা নেবে।','Confirm: this backup replaces the current records.')))return;
    b.disabled=true;
-   try{writeRestore(source,container.querySelector('[data-hp20-backup-safety]').checked);try{window.HisabBill15?.clearAfterRestore?.();}catch{}location.reload();}
+   try{writeRestore(source,container.querySelector('[data-hp20-backup-safety]').checked);try{window.HisabBill15?.clearAfterRestore?.();window.HisabAttendance16Native?.stopAfterRestore?.();}catch{}location.reload();}
    catch{b.disabled=false;say(t('রিস্টোর হয়নি। স্টোরেজে জায়গা আছে কি দেখুন।','Restore did not complete. Check available storage.'));}
   }
  });

@@ -1,0 +1,84 @@
+/* Update 016 — compact dashboard controls and month-level attendance tiles. */
+.hp21-config,.hp21-home-toolbar,.hp21-attendance-home,.hp21-settings-link{
+  --h21-paper:var(--paper,#fff8ee);--h21-panel:var(--panel,#f4e7d5);
+  --h21-ink:var(--ink,#251c15);--h21-muted:var(--muted,#584737);
+  --h21-edge:var(--outline,#cfb89a);--h21-accent:var(--accent,#805014);
+  color:var(--h21-ink);min-width:0
+}
+.hp16-home>[data-hp21-section][hidden]{display:none!important}
+.hp21-home-toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 0;margin:0}
+.hp21-home-toolbar>span{font-size:clamp(12px,3.7vw,15px);font-weight:850;line-height:1.35;color:var(--h21-ink);overflow-wrap:anywhere}
+.hp21-outline-button,.hp21-plain-button,.hp21-save-btn,.hp21-move-btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  box-sizing:border-box;max-width:100%;min-height:44px;text-align:center;
+  font-size:13px;font-weight:790;line-height:1.25;text-decoration:none;cursor:pointer
+}
+.hp21-outline-button,.hp21-move-btn,.hp21-save-btn{
+  border:1px solid var(--h21-edge);border-radius:12px;background:var(--h21-paper);
+  color:var(--h21-ink);padding:7px 12px
+}
+.hp21-outline-button svg,.hp21-icon svg{flex:none;color:var(--h21-accent)}
+.hp21-outline-button svg{width:17px;height:17px}
+.hp21-plain-button{
+  border:0;background:transparent;color:var(--h21-accent);padding:5px 0;justify-content:flex-start;text-align:start
+}
+.hp21-plain-button:hover,.hp21-outline-button:hover{filter:brightness(.94)}
+.hp21-save-btn{background:var(--h21-accent);border-color:var(--h21-accent);color:var(--h21-paper)}
+.hp21-move-btn:disabled{cursor:default;opacity:.45}
+.hp21-config :is(button,a,input):focus-visible,.hp21-home-toolbar button:focus-visible,.hp21-attendance-home button:focus-visible,.hp21-settings-link button:focus-visible{
+  outline:2px solid var(--h21-accent);outline-offset:2px
+}
+.hp21-card,.hp21-config-head{
+  min-width:0;margin:0;border:1px solid var(--h21-edge);border-radius:20px;padding:13px;
+  color:var(--h21-ink);background:var(--h21-paper)
+}
+.hp21-card-head{display:flex;align-items:center;gap:9px;min-width:0;margin-bottom:10px}
+.hp21-icon{
+  height:38px;width:38px;flex:none;display:grid;place-items:center;
+  border-radius:12px;background:var(--h21-panel)
+}
+.hp21-card-head h2,.hp21-config-head h1{
+  min-width:0;overflow-wrap:anywhere;font-size:clamp(16px,4.5vw,22px);
+  font-weight:870;line-height:1.27;color:var(--h21-ink);margin:1px 0 0
+}
+.hp21-card-head p,.hp21-config-head p,.hp21-data-note{
+  color:var(--h21-muted,var(--h20-muted,#584737));font-size:12px;line-height:1.5;margin:2px 0 0
+}
+.hp20-home.hp21-no-pins .hp21-data-note{padding:4px;grid-column:1/-1}
+.hp21-stat-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:0;margin:0 0 8px
+}
+.hp21-stat-grid>div{min-width:0;border-radius:12px;background:var(--h21-panel);padding:8px;display:grid;gap:3px}
+.hp21-stat-grid dt,.hp21-stat-grid dd{margin:0;overflow-wrap:anywhere}
+.hp21-stat-grid dt{font-size:11px;line-height:1.35;color:var(--h21-muted)}
+.hp21-stat-grid dd{font-size:clamp(14px,4vw,20px);line-height:1.2;font-weight:840;color:var(--h21-ink);font-variant-numeric:tabular-nums}
+.hp21-attendance-home .hp21-plain-button{margin-top:4px}
+.hp21-settings-link{margin:6px 0 12px}
+.hp21-config{padding:4px 0 18px}
+.hp21-config-head{background:linear-gradient(135deg,var(--h21-paper),var(--h21-panel));margin-bottom:10px}
+.hp21-config-head .hp21-plain-button{display:flex}
+.hp21-config-head h1{font-size:clamp(20px,6vw,29px);margin:3px 0 5px}
+.hp21-config form{display:grid;gap:10px}
+.hp21-config fieldset{min-width:0}
+.hp21-config fieldset>legend{padding:0 5px;font-size:14px;font-weight:840;color:var(--h21-ink)}
+.hp21-controls-list,.hp21-pick-grid{padding:0;margin:6px 0 0;display:grid;gap:5px}
+.hp21-controls-list li,.hp21-toggle{
+  display:flex;align-items:center;gap:7px;min-width:0;
+  line-height:1.35;color:var(--h21-ink);font-size:13px
+}
+.hp21-controls-list li{
+  justify-content:space-between;padding:1px 0;border-bottom:1px solid var(--h21-edge)
+}
+.hp21-controls-list li:last-child{border-bottom:none}
+.hp21-toggle{flex:1;min-height:45px;padding:2px 0;cursor:pointer;overflow-wrap:anywhere}
+.hp21-toggle input[type="checkbox"]{accent-color:var(--h21-accent);min-width:18px;width:18px;height:18px;flex:none;margin:0 4px 0 0}
+.hp21-row-move{display:flex;gap:5px;flex:none}
+.hp21-move-btn{min-width:40px;width:40px;padding:0;font-size:18px;background:var(--h21-panel)}
+.hp21-pick-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:9px}
+.hp21-pick-grid .hp21-toggle{padding:7px;border:1px solid var(--h21-edge);border-radius:10px}
+.hp21-config-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.hp21-config-status{font-size:12px;line-height:1.45;font-weight:760;color:var(--h21-accent);padding:0;margin:0}
+.hp21-config-status:empty{display:none}
+@media(max-width:340px){.hp21-pick-grid{grid-template-columns:1fr}}
+@media(min-width:680px){.hp21-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.hp21-pick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media print{.hp21-home-toolbar,.hp21-settings-link,.hp21-config,.hp21-attendance-home .hp21-plain-button{display:none!important}}
