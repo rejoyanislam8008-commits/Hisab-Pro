@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 250">
+ <defs>
+  <linearGradient id="sand" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#bd8b4b"/><stop offset="1" stop-color="#ebc891" stop-opacity=".04"/></linearGradient>
+  <linearGradient id="dusk" x2="1" y2="0" gradientUnits="objectBoundingBox"><stop stop-color="#c68c52" stop-opacity=".1"/><stop offset="1" stop-color="#dca265" stop-opacity=".62"/></linearGradient>
+  <g id="minaret"><path d="M-12 209V95h-4v-5l5-4V64h-3v-4h5V43L0 25l9 18v17h5v4h-3v22l5 4v5h-4v114Z"/><path d="M0 26V11" fill="none" stroke="#b17c43" stroke-width="2"/><path d="M0 11a5 5 0 1 1 4-7c-5-2-7 5-4 7Z"/></g>
+  <g id="dome"><path d="M-48 0v-8c-18-20-8-45 19-62 16-10 25-18 29-27 4 9 13 17 29 27 27 17 37 42 19 62v8Z"/><path d="M0-97v-15" fill="none" stroke="#b17c43" stroke-width="2"/><path d="M0-111a8 8 0 1 1 7-10c-7-2-10 7-7 10Z"/></g>
+ </defs>
+ <path fill="url(#dusk)" opacity=".36" d="M0 214h50v-20h17v-27h21v37h16v-20h21v-31h27v37h19v-13h22v44H0Z"/>
+ <g fill="url(#sand)">
+  <use href="#minaret" transform="translate(237 12) scale(.9)"/><use href="#minaret" transform="translate(487 12) scale(.9)"/>
+  <use href="#minaret" transform="translate(194 80) scale(.66)"/><use href="#minaret" transform="translate(527 81) scale(.66)"/>
+  <use href="#dome" transform="translate(360 136) scale(1.12)"/>
+  <use href="#dome" transform="translate(276 160) scale(.57)"/><use href="#dome" transform="translate(449 160) scale(.57)"/>
+  <path d="M218 160h75v-22h135v22h72v73H218Z"/>
+ </g>
+ <path stroke="#fff2d7" stroke-opacity=".46" stroke-width="1.7" fill="none" d="M349 227v-45q0-16 12-22 12 6 12 22v45m-46-36v-24q0-9 6-13 6 4 6 13v24m43 0v-24q0-9 6-13 6 4 6 13v24m-134 23v-23q0-9 7-12 7 3 7 12v23m169 0v-23q0-9 7-12 7 3 7 12v23"/>
+ <path fill="url(#dusk)" opacity=".40" d="M51 241c127-14 238-9 334-25 64-11 128-20 175-20v54H51Z"/>
+ <g fill="none" stroke="#d5a469" stroke-opacity=".62" stroke-width="2" stroke-linecap="round">
+ <path d="M550 244q-26-4-50-50m50 50q-1-41-17-68m17 68q9-43 5-67m-5 67q-40-9-77-16m77 16q-43 1-70 2"/>
+ <path d="M522 221q-24 0-37-12 28-2 37 12m-12-14q-15-5-22-21 18 5 22 21m30-3q-13-8-18-24 17 1 18 24m-5 27q-10-13-9-26 14 9 9 26m17-17q-5-16 4-29 6 15-4 29m-35 22q-23-9-38-7 12 11 38 7"/>
+ </g>
+</svg>

@@ -1,18 +1,29 @@
-const CACHE_NAME = 'hisab-pro-v1.7-access-prayer-modules';
-const APP_FILES = ['./', './index.html', './styles.css', './app.js', './assets/modules/v11.js', './assets/modules/v11.css', './assets/modules/v12.js', './assets/modules/v12.css', './assets/modules/v121.js', './assets/modules/v121.css', './assets/modules/v122.js', './assets/modules/v122.css', './assets/modules/v13.js', './assets/modules/v13.css', './assets/modules/v131.js', './assets/modules/v131.css', './assets/modules/v132.js', './assets/modules/v132.css', './assets/modules/v14.js', './assets/modules/v14.css', './assets/modules/v15.js', './assets/modules/v15.css', './assets/modules/v16.js', './assets/modules/v16.css', './assets/modules/v17.js', './assets/modules/v17.css', './manifest.webmanifest', './assets/logo.svg', './assets/app-icon.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/avatar.svg'];
-self.addEventListener('install', event => {
-  event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
+const CACHE_NAME = 'hisab-pro-v1.8-royal';
+const MODULES = ['11','12','121','122','13','131','132','14','15','16','17','18'];
+const FILES = [
+  './','./index.html','./styles.css','./app.js','./manifest.webmanifest',
+  './assets/logo.svg','./assets/app-icon.svg','./assets/avatar.svg',
+  './assets/icon-192.png','./assets/icon-512.png','./assets/royal-skyline.svg',
+  ...MODULES.flatMap(n=>['./assets/modules/v'+n+'.js','./assets/modules/v'+n+'.css'])
+];
+self.addEventListener('install',event=>{
+  const precache = FILES.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'}));
+  event.waitUntil(caches.open(CACHE_NAME).then(c=>c.addAll(precache)).then(()=>self.skipWaiting()));
 });
-self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE_NAME).map(key => caches.delete(key)))).then(() => self.clients.claim()));
+self.addEventListener('activate',event=>{
+  event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('hisab-pro-') && k!==CACHE_NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 });
-self.addEventListener('fetch', event => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
-  event.respondWith(fetch(event.request).then(response => {
-    if (response.ok) {
-      const copy = response.clone();
-      caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+self.addEventListener('fetch',event=>{
+  const request=event.request,url=new URL(request.url);
+  if(request.method!=='GET'||url.origin!==self.location.origin||!url.href.startsWith(self.registration.scope))return;
+  if(request.mode!=='navigate'&&!FILES.some(path=>new URL(path,self.registration.scope).href===url.href))return;
+  event.respondWith(caches.open(CACHE_NAME).then(async cache=>{
+    try{
+      const response=await fetch(request);
+      if(response.ok)await cache.put(request,response.clone());
+      return response;
+    }catch{
+      return (await cache.match(request))||(request.mode==='navigate'&&await cache.match('./index.html'))||Response.error();
     }
-    return response;
-  }).catch(() => caches.match(event.request).then(hit => hit || caches.match('./index.html'))));
+  }));
 });
