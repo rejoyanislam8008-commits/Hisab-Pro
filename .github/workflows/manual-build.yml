@@ -61,11 +61,66 @@ jobs:
       - name: Combine original app with all uploaded update ZIPs
         run: python3 scripts/build_site.py --repo . --output dist
 
+      - name: Organize feature CSS and JavaScript into assets/modules
+        shell: bash
+        run: |
+          python3 - <<'PYORGANIZE'
+          from pathlib import Path
+          import re
+          import shutil
+
+          site = Path('dist')
+          modules = site / 'assets' / 'modules'
+          # Version modules are ordinary app assets, not standalone root files.
+          # CSS/JS execution order is preserved by rewriting existing tags only.
+          pattern = re.compile(r'v[0-9]+[a-z0-9_-]*\.(?:css|js)')
+          changed = []
+          for src in sorted(site.iterdir()):
+              if not src.is_file() or not pattern.fullmatch(src.name):
+                  continue
+              modules.mkdir(parents=True, exist_ok=True)
+              dst = modules / src.name
+              shutil.move(str(src), str(dst))
+              changed.append(src.name)
+
+          # On future builds, previously saved modules are already inside assets/.
+          # Normalize links even when no new root modules were uploaded.
+          if modules.is_dir():
+              names = sorted(p.name for p in modules.iterdir()
+                             if p.is_file() and pattern.fullmatch(p.name))
+              for target in (site / 'index.html', site / 'sw.js'):
+                  if not target.is_file():
+                      continue
+                  old = target.read_text(encoding='utf-8')
+                  updated = old
+                  for name in names:
+                      # Avoid rewriting a path that is already inside modules/.
+                      updated = re.sub(r'(?<!modules/)\./' + re.escape(name) + r'(?![a-zA-Z0-9._-])',
+                                       './assets/modules/' + name, updated)
+                  if target.name == 'sw.js' and updated != old:
+                      # Prevent an installed service worker from serving stale
+                      # cached asset paths after files have moved.
+                      updated = re.sub(r"(const CACHE_NAME\s*=\s*['\"])([^'\"]+)(['\"])",
+                                       lambda m: m.group(1) + m.group(2).removesuffix('-modules') + '-modules' + m.group(3),
+                                       updated, count=1)
+                  if updated != old:
+                      target.write_text(updated, encoding='utf-8')
+
+              # Check that all local CSS/JS references resolve before APK build.
+              html = (site / 'index.html').read_text(encoding='utf-8')
+              refs = re.findall(r'(?:src|href)=["\'](\./[^"\']+\.(?:css|js))["\']', html)
+              missing = [ref for ref in refs if not (site / ref[2:]).is_file()]
+              if missing:
+                  raise SystemExit('Missing app assets after organizing: ' + ', '.join(missing))
+          print(f'Organized {len(changed)} root version files into assets/modules/.')
+          PYORGANIZE
+
       - name: Keep previously installed features when old ZIPs were removed
         shell: bash
         run: |
           python3 - <<'PYPERSIST'
           import json
+          import re
           import shutil
           from pathlib import Path, PurePosixPath
           root = Path.cwd()
@@ -77,6 +132,12 @@ jobs:
                   if not p.parts or p.is_absolute() or '..' in p.parts or any(x.startswith('.') for x in p.parts):
                       raise SystemExit(f'Invalid stored file path: {item}')
                   source, target = root.joinpath(*p.parts), root.joinpath('dist', *p.parts)
+                  # A version module already organized under assets/modules/
+                  # must never be restored at repository root from old manifests.
+                  if (len(p.parts) == 1 and
+                      re.fullmatch(r'v[0-9]+[a-z0-9_-]*\.(?:css|js)', p.name) and
+                      (root / 'dist' / 'assets' / 'modules' / p.name).is_file()):
+                      continue
                   if source.is_file() and not target.exists():
                       target.parent.mkdir(parents=True, exist_ok=True)
                       shutil.copy2(source, target)
@@ -263,6 +324,15 @@ jobs:
               shutil.copy2(src, dst)
               copied.append(rel.as_posix())
 
+          # Remove ONLY obsolete root copies once their verified replacements
+          # are present inside assets/modules/.  Leave every other file alone.
+          legacy_removed = []
+          for old in sorted(repo.iterdir()):
+              if (old.is_file() and
+                  re.fullmatch(r'v[0-9]+[a-z0-9_-]*\.(?:css|js)', old.name) and
+                  (repo / 'assets' / 'modules' / old.name).is_file()):
+                  legacy_removed.append(old.name)
+
           manifest = repo / '.hisab-persisted-assets.json'
           manifest.write_text(json.dumps({'files': copied}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
           removed = []
@@ -280,6 +350,8 @@ jobs:
           git('config', 'user.name', 'github-actions[bot]')
           git('config', 'user.email', '41898282+github-actions[bot]@users.noreply.github.com')
           git('add', '--', *copied, '.hisab-persisted-assets.json')
+          for old in legacy_removed:
+              git('rm', '-f', '--', old)
           for name in removed:
               tracked = subprocess.run(['git', 'ls-files', '--error-unmatch', '--', name],
                                        cwd=repo, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -292,7 +364,7 @@ jobs:
               git('commit', '-m', 'Hisab Pro: save successful app update and clear ZIP uploads [skip ci]')
               # A non-fast-forward push fails safely; do not force-push.
               git('push', 'origin', 'HEAD:main')
-              print(f'Updated {len(copied)} app assets and removed {len(removed)} processed ZIPs.')
+              print(f'Updated {len(copied)} app assets, removed {len(legacy_removed)} obsolete root modules, and removed {len(removed)} processed ZIPs.')
           else:
               raise SystemExit('Could not check Git changes.')
           PYCOMMIT
