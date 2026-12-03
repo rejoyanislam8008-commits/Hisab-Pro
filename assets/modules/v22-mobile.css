@@ -1,0 +1,83 @@
+/* Update 018 · controls, forms and scroll chrome */
+html.hp18.hp17-ready .app-shell > .topbar {
+ position:sticky!important; inset:auto!important; top:0!important;
+ z-index:75; min-height:58px; padding-block:7px!important;
+ padding-top:max(7px,env(safe-area-inset-top))!important;
+ box-shadow:0 5px 16px #00000010!important;
+}
+html.hp18.hp17-ready .topbar .top-actions {
+ gap:2px; flex:0 0 auto;
+}
+html.hp18.hp17-ready .topbar .top-actions button {
+ width:44px; min-width:44px; min-height:44px;
+}
+html.hp18.hp17-ready .topbar .top-actions svg {width:23px;height:23px}
+html.hp18.hp17-ready .topbar .brand-name,
+html.hp18.hp17-ready .topbar .brand-tagline {
+ overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+html.hp18.hp17-ready #bottom-nav {
+ transition:transform 215ms cubic-bezier(.25,.7,.25,1), opacity 150ms ease;
+}
+html.hp18.hp17-ready #bottom-nav.hp22-nav-away:not(:focus-within) {
+ transform:translate3d(-50%,calc(100% + 48px + env(safe-area-inset-bottom)),0)!important;
+ opacity:0;pointer-events:none;
+}
+html.hp18.hp17-ready #app-main {min-inline-size:0;max-inline-size:100%}
+html.hp18.hp17-ready #app-main :is(.page-heading,.hp15-head,.hp16-prayer-title,.hp20-screen-head,button,input,select,textarea) {
+ scroll-margin-top:calc(76px + env(safe-area-inset-top));
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root,.v13-overlay,.v14-overlay,#v15-dialog,.hp15-backdrop)
+ :is(form,fieldset,.field,.form-row,.form-grid,.hp16-form-grid,.hp20-form-grid,.hp20-two, .hp20-rent-field,.hp20-rent-fields) {
+ min-inline-size:0;max-inline-size:100%;box-sizing:border-box;
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root,.v13-overlay,.v14-overlay,#v15-dialog,.hp15-backdrop)
+ :is(input:not([type=checkbox],[type=radio],[type=hidden],[type=button],[type=submit],[type=reset],[type=color]),select,textarea) {
+ box-sizing:border-box;min-width:0!important;max-width:100%!important;
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root,.v13-overlay,.v14-overlay,#v15-dialog,.hp15-backdrop)
+ :is(.form-grid,.hp16-form-grid,.hp20-form-grid,.hp20-two) > * {min-inline-size:0;max-inline-size:100%}
+html.hp18.hp17-ready :is(.form-grid,.hp16-form-grid,.hp20-form-grid,.hp20-two) {
+ grid-template-columns:repeat(2,minmax(0,1fr));
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root,.v13-overlay,.v14-overlay,#v15-dialog,.hp15-backdrop)
+ :is(.form-actions,.hp20-actions,.record-actions,.v12-actions) {
+ flex-wrap:wrap;min-inline-size:0;max-inline-size:100%;
+}
+html.hp18.hp17-ready :is(.form-actions,.hp20-actions) button {
+ min-inline-size:0;max-inline-size:100%;white-space:normal;overflow-wrap:anywhere;
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root)
+ :is(.tool-icon,.activity-icon,.hp16-entry-icon,.hp20-tile-icon,.hp20-feature-icon,.v12-wallet-icon) > svg {
+ inline-size:23px!important;block-size:23px!important;max-inline-size:75%;
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root) :is(.mini-icon,.month-arrow,.modal-close) {
+ inline-size:44px;min-inline-size:44px;min-block-size:44px;padding:0;
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root)
+ :is(.mini-icon,.month-arrow,.modal-close) svg {inline-size:20px;block-size:20px}
+html.hp18.hp17-ready #app-main .hp20-menu-grid .hp20-tile .hp20-tile-icon:not(.hp20-feature-icon) {width:39px;height:39px}
+html.hp18.hp17-ready #app-main :is(.hp20-entry-head,.hp20-screen-head,.record-main) > :first-child {
+ min-width:0;overflow-wrap:anywhere;
+}
+html.hp18.hp17-ready #app-main :is(.record-subtitle,.activity-name,.activity-amount,.record-amount,.hp20-month strong) {
+ min-width:0;max-width:100%;overflow-wrap:anywhere;
+}
+@media(max-width:600px) {
+ html.hp18.hp17-ready :is(#app-main,#modal-root,.v13-overlay,.v14-overlay,#v15-dialog,.hp15-backdrop)
+  :is(input[type=date],input[type=time],input[type=month],input[type=datetime-local]) {
+  inline-size:100%;padding-inline:9px;
+ }
+ html.hp18.hp17-ready :is(#app-main,#modal-root) input::-webkit-date-and-time-value {text-align:start;min-width:0}
+}
+@media(max-width:430px) {
+ html.hp18.hp17-ready :is(.form-grid,.hp16-form-grid,.hp20-form-grid,.hp20-two) {
+  grid-template-columns:minmax(0,1fr)!important;
+ }
+ html.hp18.hp17-ready :is(.form-grid,.hp16-form-grid,.hp20-form-grid,.hp20-two)
+  > :is(.field,label,.full,[class*=wide]) {grid-column:1/-1;}
+ html.hp18.hp17-ready :is(.modal-box,.hp15-dialog) {padding-inline:clamp(12px,3.5vw,17px)!important}
+ html.hp18.hp17-ready #app-main :is(.record-card,.ledger-toolbar) {flex-wrap:wrap}
+ html.hp18.hp17-ready #app-main .record-main {flex:1 1 145px}
+ html.hp18.hp17-ready #app-main .record-amount {white-space:normal}
+}

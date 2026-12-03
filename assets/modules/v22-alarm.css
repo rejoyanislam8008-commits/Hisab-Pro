@@ -1,0 +1,30 @@
+/* Update 018 personal-alarm colors are scoped to countdown widgets. */
+.hp22-alarm-timer{grid-column:1/-1; margin:.15rem 0 .7rem; padding:.85rem;
+  border:1px solid var(--hp20-line,#ccdaea); border-radius:1rem;
+  background:var(--hp20-panel,#f5faff); color:var(--hp20-ink,#142339); min-width:0}
+.hp22-alarm-timer-title{display:block;font-weight:720;margin:0 0 .45rem;font-size:.93rem}
+.hp22-alarm-digits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.38rem}
+.hp22-alarm-unit{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;
+  min-width:0; min-height:3.6rem; border-radius:.7rem; line-height:1.18; padding:.38rem .12rem;
+  border:1px solid rgba(20,35,57,.16)}
+.hp22-alarm-unit b{font-variant-numeric:tabular-nums;font-weight:820;font-size:clamp(1rem,6vw,1.52rem);
+  line-height:1.15; margin:0; color:inherit!important; overflow-wrap:anywhere}
+.hp22-alarm-unit span{font-size:clamp(.64rem,2.8vw,.78rem);font-weight:670;color:inherit!important; overflow-wrap:anywhere}
+.hp22-alarm-unit-0{background:#e2efff;color:#183966}
+.hp22-alarm-unit-1{background:#dfF7ec;color:#12482f}
+.hp22-alarm-unit-2{background:#ede6ff;color:#442673}
+.hp22-alarm-unit-3{background:#ffe8ce;color:#69380a}
+.hp22-alarm-timer [data-alarm18-timer-hint]{margin-top:.48rem;display:block;color:inherit;font-weight:630}
+.hp22-alarm-timer [data-alarm18-timer-hint][hidden]{display:none}
+.hp22-alarm-audio{grid-column:1/-1}
+.hp22-alarm-audio[role=status]:empty{display:none}
+.hp22-alarm-row .hp22-alarm-timer{padding:.65rem}
+@media(prefers-color-scheme:dark){
+  .hp22-alarm-timer{border-color:#34475f}
+}
+:where(html[data-theme=dark],html.hp-dark,html[data-hp18-theme=midnight],html[data-hp18-theme=graphite]) .hp22-alarm-timer{
+  background:#13253a;color:#e4efff;border-color:#374961}
+:where(html[data-theme=dark],html.hp-dark,html[data-hp18-theme=midnight],html[data-hp18-theme=graphite]) .hp22-alarm-unit-0{background:#233e66;color:#d4eaff}
+:where(html[data-theme=dark],html.hp-dark,html[data-hp18-theme=midnight],html[data-hp18-theme=graphite]) .hp22-alarm-unit-1{background:#1b493b;color:#cef8e5}
+:where(html[data-theme=dark],html.hp-dark,html[data-hp18-theme=midnight],html[data-hp18-theme=graphite]) .hp22-alarm-unit-2{background:#3c2e66;color:#f2e9ff}
+:where(html[data-theme=dark],html.hp-dark,html[data-hp18-theme=midnight],html[data-hp18-theme=graphite]) .hp22-alarm-unit-3{background:#543820;color:#ffeccc}

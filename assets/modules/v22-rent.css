@@ -1,0 +1,21 @@
+/* 018 rent split editor: form controls stay comfortably tappable on mobile. */
+.hp20-rent-split{display:grid;gap:14px;min-width:0}
+.hp20-rent-split fieldset{border:1px solid var(--h20-edge,#c4a77d);border-radius:14px;min-width:0;padding:12px;display:grid;gap:10px}
+.hp20-rent-split legend{padding:0 .35em;font-weight:800;color:var(--h20-ink,inherit)}
+.hp20-rent-split-modes{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hp20-rent-split :is(.hp20-rent-split-modes label,.hp20-rent-split-person){min-height:44px;display:flex;align-items:center;gap:8px}
+.hp20-rent-split-modes label{padding:4px 8px;border:1px solid var(--h20-edge,#c4a77d);border-radius:9px;cursor:pointer}
+.hp20-rent-split :is(input[type=checkbox],input[type=radio]){appearance:auto;width:18px;min-width:18px;height:18px;min-height:18px;margin:0;padding:0;flex:none;accent-color:var(--h20-accent,#a46c30)}
+.hp20-rent-split-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:4px 8px;max-height:16rem;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.hp20-rent-split-person{padding:4px 6px;border-radius:8px;overflow-wrap:anywhere;cursor:pointer}
+.hp20-rent-split-person:focus-within{outline:2px solid var(--h20-accent,#9b6330);outline-offset:-2px}
+.hp20-rent-split-person small,.hp20-rent-split-preview small{color:var(--h20-muted,inherit);font-weight:400}
+.hp20-rent-split-amounts{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+.hp20-rent-split [data-rent-preview]{border:1px solid var(--h20-edge,#c4a77d);border-radius:12px;min-width:0;padding:12px;display:grid;gap:8px}
+.hp20-rent-split-totals{display:flex;gap:10px 15px;flex-wrap:wrap}
+.hp20-rent-split [data-rent-preview] :is(h4,p,ul){margin:0}
+.hp20-rent-split-preview{list-style:none;padding:0;max-height:12rem;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.hp20-rent-split-preview li{padding:5px 1px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;border-bottom:1px solid var(--h20-edge,#c4a77d);overflow-wrap:anywhere}
+.hp20-rent-split-preview li strong{white-space:nowrap}
+.hp20-rent-split .hp20-rent-split-ok{font-weight:800}
+.hp20-rent button[data-rent-split-save]:disabled{opacity:.55;cursor:not-allowed}

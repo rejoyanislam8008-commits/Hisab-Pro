@@ -66,6 +66,57 @@
     }
     return n;
   }
+  function planSplit(s, month, ids, enteredTotal, mode, custom) {
+    if (!monthValid(month)) return {ok:false,reason:'month'};
+    if (!Array.isArray(ids) || !ids.length) return {ok:false,reason:'selection'};
+    if (new Set(ids).size!==ids.length || ids.some(id=>!allowedId(id))) return {ok:false,reason:'residents'};
+    if (!['equal','custom','default'].includes(mode)) return {ok:false,reason:'mode'};
+    const picked=new Set(ids), residents=s.residents.filter(p=>!p.archived&&picked.has(p.id));
+    if (residents.length!==ids.length) return {ok:false,reason:'residents'};
+    const specified=mode==='default'?null:halalas(enteredTotal);
+    if (mode!=='default'&&specified===null) return {ok:false,reason:'total'};
+    const equal=mode==='equal'?eachShare(specified,residents.length):[];
+    const existing=getMonth(s,month);
+    const rows=residents.map((p,i)=>{
+      const was=lookup(existing,p.id), amount=mode==='equal'?equal[i]:mode==='custom'?halalas(lookup(custom,p.id)):p.defaultRent;
+      return {id:p.id,name:was?.name||p.name,room:was?.room??p.room,amount,oldRent:was?.rent??null,extra:was?.extra||0,paid:total(was).paid};
+    });
+    const allocated=rows.reduce((a,r)=>a+(r.amount??0),0), target=specified??allocated;
+    const missing=rows.some(r=>r.amount===null);
+    return {ok:!missing&&allocated===target,reason:missing?'amount':allocated!==target?'mismatch':'',
+      rows,allocated,target,difference:target-allocated,changes:rows.filter(r=>r.oldRent!==null&&r.oldRent!==r.amount).length};
+  }
+  function applySplit(s, month, ids, enteredTotal, mode, custom) {
+    const plan=planSplit(s,month,ids,enteredTotal,mode,custom);
+    if (!plan.ok) return plan;
+    const rows=s.ledger[month] ||= {};
+    for(const row of plan.rows){
+      const existing=lookup(rows,row.id);
+      if(existing) existing.rent=row.amount;
+      else {
+        const resident=s.residents.find(p=>p.id===row.id);
+        rows[row.id]={...defaultCharge(resident),rent:row.amount};
+      }
+    }
+    return plan;
+  }
+  function summaryFor(s, month) {
+    if(!monthValid(month)||!validate(s))return null;
+    const current=getMonth(s,month), get=rollup(current);
+    const previous=Object.entries(s.ledger).reduce((n,[key,records])=>key<month?n+rollup(records).outstanding:n,0);
+    return Object.freeze({month,currency:'SAR',charged:get.charge/100,paid:get.paid/100,outstanding:get.outstanding/100,
+      credit:get.credit/100,priorOutstanding:previous/100,activeResidents:s.residents.filter(x=>!x.archived).length,
+      assignedResidents:Object.keys(current).length});
+  }
+  function summary(month) {
+    try {
+      if (month===undefined) {
+        const selected=new Intl.DateTimeFormat('en',{timeZone:'Asia/Riyadh',year:'numeric',month:'2-digit'}).formatToParts(new Date());
+        month=selected.find(p=>p.type==='year').value+'-'+selected.find(p=>p.type==='month').value;
+      }
+      return summaryFor(hub.db(KEY,blank()),month);
+    } catch {return null;}
+  }
   function withCharge(s, month, id) {
     const p = s.residents.find(row=>row.id===id);
     if (!p || !monthValid(month) || !allowedId(id)) return null;
@@ -111,7 +162,7 @@
     const cash = h => esc(String(ctx.money(h/100,'SAR')));
     const openHistory = new Set();
     let month = monthValid(ctx.month || '') ? ctx.month : now().slice(0,7);
-    let editor = null, feedback = '', showCopy = false, showEditPeople = false, revealPayment = '', search = '';
+    let editor = null, splitDraft = null, feedback = '', showCopy = false, showEditPeople = false, revealPayment = '', search = '';
     const read = () => {
       const x = ctx.db(KEY, null);
       return x===null?blank():validate(x)?x:null;
@@ -148,6 +199,70 @@
       mobile:t('মোবাইল পেমেন্ট','Mobile payment'), other:t('অন্য উপায়','Other')
     })[m] || '—';
     const pill = (label,v) => '<div class="hp20-card hp20-rent-stat"><span>'+label+'</span><strong>'+cash(v)+'</strong></div>';
+    function shownMembers(s) {
+      return s.residents.filter(p=>!p.archived&&(!splitDraft.room||p.room===splitDraft.room));
+    }
+    function readPlan(s) {
+      return planSplit(s,month,[...splitDraft.selected],splitDraft.amount,splitDraft.mode,splitDraft.custom);
+    }
+    function planNotice(plan) {
+      if(plan.ok)return tr('ভাগ মিলে গেছে। সেভ করলে শুধু বাছাই করা সদস্যদের এই মাসের ভাড়া বদলাবে।','The split matches. Saving updates this month’s rent for selected residents only.');
+      switch(plan.reason) {
+        case 'selection':return tr('অন্তত একজন সদস্য বাছাই করুন।','Pick at least one resident.');
+        case 'residents':return tr('সদস্য তালিকা বদলেছে। ভাগের ফর্ম খুলে আবার বাছাই করুন।','The resident list changed. Reopen the split and select members again.');
+        case 'total':return tr('মোট ভাড়া লিখুন। দশমিকের পরে সর্বোচ্চ দুই ঘর দিতে পারবেন।','Enter the total rent with up to two decimal places.');
+        case 'amount':return tr('প্রত্যেক বাছাই করা সদস্যের সঠিক অঙ্ক লিখুন।','Enter a valid amount for every selected resident.');
+        case 'mismatch':return plan.difference>0
+          ? tr('এখনও ভাগ করা বাকি','Still to allocate')+' · '+cash(plan.difference)
+          : tr('মোটের চেয়ে বেশি ভাগ হয়েছে','Allocated above the total')+' · '+cash(-plan.difference);
+        default:return tr('ভাগের তথ্য আবার দেখুন।','Check the split details.');
+      }
+    }
+    function previewHTML(plan) {
+      const lines=(plan.rows||[]).map(row=>'<li><span>'+esc(row.name)+(row.room?' <small>'+esc(row.room)+'</small>':'')
+        +'</span><strong>'+(row.amount===null?'—':cash(row.amount))+'</strong></li>').join('');
+      const math=plan.rows?'<div class="hp20-rent-split-totals"><span>'+tr('মোট ভাড়া','Total rent')+' <strong>'+cash(plan.target)
+        +'</strong></span><span>'+tr('ভাগ হয়েছে','Allocated')+' <strong>'+cash(plan.allocated)+'</strong></span></div>':'';
+      return '<h4>'+tr('সেভের আগে দেখুন','Preview before saving')+'</h4>'+math+(lines?'<ul class="hp20-rent-split-preview">'+lines+'</ul>':'')
+        +(plan.changes?'<p class="hp20-note">'+esc(plan.changes)+' '+tr('জনের সেভ করা ভাড়ার অঙ্ক বদলাবে। আগের পেমেন্ট ও অন্য চার্জ থাকবে।','existing rent amounts will change. Payments and other charges stay in place.')+'</p>':'')
+        +'<p class="hp20-note '+(plan.ok?'hp20-rent-split-ok':'')+'" role="status">'+planNotice(plan)+'</p>';
+    }
+    function splitHTML(s,records) {
+      if(!splitDraft)return '';
+      const draft=splitDraft, rooms=[...new Set(s.residents.filter(x=>!x.archived).map(x=>x.room).filter(Boolean))];
+      const eligible=shownMembers(s);
+      const labels={equal:['সমান ভাগ','Equal split'],custom:['নিজে অঙ্ক দিন','Custom amounts'],default:['সেভ করা ভাড়া','Saved defaults']};
+      const selected=s.residents.filter(x=>!x.archived&&draft.selected.has(x.id));
+      const roomPicker=rooms.length?'<label class="hp20-rent-field"><span>'+tr('দেখানোর রুম','Show room')+'</span><select data-rent-split-room id="hp20-rent-split-room"><option value="">'+tr('সব রুম','All rooms')+'</option>'
+        +rooms.map(room=>'<option value="'+esc(room)+'"'+(room===draft.room?' selected':'')+'>'+esc(room)+'</option>').join('')+'</select></label>':'';
+      return '<div class="hp20-rent-split"><fieldset><legend>'+tr('১. সদস্য বাছাই','1. Select residents')+'</legend>'
+        +'<div class="hp20-actions">'+btn('split-pick','দেখানো সবাই','Select visible')+btn('split-clear','সব বাদ দিন','Clear selection')+'</div>'+roomPicker
+        +'<p class="hp20-note">'+esc(selected.length)+' '+tr('জন বাছাই করা হয়েছে','selected')+'</p>'
+        +'<div class="hp20-rent-split-people">'+eligible.map(p=>'<label class="hp20-rent-split-person"><input id="hp20-rent-split-person-'+esc(p.id)
+          +'" type="checkbox" data-rent-split-member value="'+esc(p.id)+'"'+(draft.selected.has(p.id)?' checked':'')+'>'
+          +'<span><strong>'+esc(p.name)+'</strong>'+(p.room?'<small> · '+esc(p.room)+'</small>':'')
+          +(lookup(records,p.id)?'<small> · '+tr('ভাড়া বসানো আছে','Rent already set')+'</small>':'')+'</span></label>').join('')+'</div></fieldset>'
+        +'<fieldset><legend>'+tr('২. মোট ভাড়া ও ভাগের পদ্ধতি','2. Rent total and split method')+'</legend>'
+        +'<div class="hp20-rent-split-modes">'+Object.entries(labels).map(([mode,label])=>'<label><input type="radio" name="rent-split-mode" id="hp20-rent-split-'
+          +mode+'" value="'+mode+'" data-rent-split-mode'+(mode===draft.mode?' checked':'')+'> '+tr(...label)+'</label>').join('')+'</div>'
+        +(draft.mode!=='default'?field(tr('ভাগ করার মোট ভাড়া (SAR)','Total rent to split (SAR)'),'split-total',draft.amount,'text','data-rent-split-total inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0.00"'): 
+        '<p class="hp20-note">'+tr('বাছাই করা সদস্যদের সেভ করা সাধারণ ভাড়া বসবে।','The selected residents’ saved default rent will be used.')+'</p>')
+        +(draft.mode==='custom'?'<div class="hp20-grid hp20-rent-split-amounts">'+selected.map(p=>field(esc(p.name), 'custom-'+p.id,lookup(draft.custom,p.id)||'','text',
+          'data-rent-split-custom="'+esc(p.id)+'" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0.00"')).join('')+'</div>':'')
+        +'</fieldset><section data-rent-preview>'+previewHTML(readPlan(s))+'</section></div>';
+    }
+    function updateSplitPreview() {
+      if(editor?.kind!=='bulk'||!splitDraft)return;
+      const s=read(), preview=container.querySelector('[data-rent-preview]');
+      if(!s||!preview)return;
+      const plan=readPlan(s), commit=container.querySelector('[data-rent-split-save]');
+      preview.innerHTML=previewHTML(plan);
+      if(commit)commit.disabled=!plan.ok;
+    }
+    function splitRender(focusId) {
+      render();
+      if(focusId&&/^hp20-rent-split-[A-Za-z0-9_-]+$/.test(focusId))container.querySelector('#'+focusId)?.focus?.({preventScroll:true});
+    }
     function editorHTML(s, records) {
       if (!editor) return '';
       const {kind,id,pid} = editor;
@@ -174,17 +289,13 @@
           +field(tr('নোট / রেফারেন্স (ঐচ্ছিক)','Note / reference (optional)'),'note',old?.note,'text','maxlength="100" autocomplete="off"')
           +'<p class="hp20-note">'+tr('পেমেন্টটি উপরে দেখানো ভাড়ার মাসেই যোগ হবে, দেওয়ার তারিখ আলাদা হলেও।','This payment applies to the rent month above, even if the actual date paid is in another month.')+'</p>';
       } else if (kind==='bulk') {
-        title=tr('একসঙ্গে মাসের ভাড়া বসান','Set up monthly rent in bulk');
-        const rooms=[...new Set(s.residents.filter(x=>!x.archived).map(x=>x.room).filter(Boolean))];
-        fields='<label class="hp20-rent-field"><span>'+tr('রুম','Room')+'</span><select name="room"><option value="">'+tr('সব রুম','All rooms')+'</option>'
-          + rooms.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('')+'</select></label>'
-          +amountInput('ভাগ করার মোট ভাড়া (SAR, ঐচ্ছিক)','Total rent to split (SAR, optional)','split','')
-          +'<p class="hp20-note">'+tr('মোট ভাড়া খালি রাখলে প্রত্যেকের সাধারণ ভাড়া বসবে। অঙ্ক দিলে শুধু বাছাই করা রুমের সক্রিয়, চার্জ না-বসানো সদস্যদের মধ্যে সমান ভাগ হবে। আগে বসানো চার্জ বদলাবে না।','Leave the total blank to use each resident’s default. Enter a total to split it evenly among active residents in the selected room who have no charge yet. Existing charges stay unchanged.')+'</p>';
+        title=tr('মাসের ভাড়া ভাগ করুন','Split monthly rent');
+        fields=splitHTML(s,records);
       }
       if (!fields) return '';
       return '<form data-rent-form class="hp20-card hp20-rent-editor"><h3>'+title+'</h3><p class="hp20-note">'+esc(localeMonth(month))+'</p>'
         +'<div class="hp20-grid hp20-rent-fields">'+fields+'</div><div class="hp20-actions">'
-        +'<button type="submit" class="hp20-rent-primary">'+tr('সেভ করুন','Save')+'</button>'+btn('cancel','বাতিল','Cancel')+'</div></form>';
+        +'<button type="submit" class="hp20-rent-primary"'+(kind==='bulk'?' data-rent-split-save'+(readPlan(s).ok?'':' disabled'):'')+'>'+tr('সেভ করুন','Save')+'</button>'+btn('cancel','বাতিল','Cancel')+'</div></form>';
     }
     function card(p, record, oldDue) {
       const id=esc(p.id), x=total(record);
@@ -246,7 +357,7 @@
         +'<div class="hp20-grid hp20-rent-stats">'+pill(tr('মোট ধার্য','Total charged'),all.charge)+pill(tr('পাওয়া গেছে','Total paid'),all.paid)
         +pill(tr('এই মাসের বাকি','Due this month'),all.outstanding)+pill(tr('বেশি জমা','Overpaid'),all.credit)+'</div>'
         +'<div class="hp20-actions">'+btn('person','সদস্য যোগ করুন','Add resident','','hp20-rent-primary')
-        +(s.residents.some(x=>!x.archived)?btn('bulk','একসঙ্গে ভাড়া বসান','Set up monthly rent'):'')
+        +(s.residents.some(x=>!x.archived)?btn('bulk','সদস্য বেছে ভাড়া ভাগ করুন','Split rent among residents'):'')
         +(Object.keys(records).length?btn('summary',showCopy?'সারাংশ লুকান':'সারাংশ দেখুন',showCopy?'Hide statement':'Show statement'):'')+'</div></header>'
         +'<p class="hp20-note hp20-rent-status" role="status" data-rent-status'+(feedback?'':' hidden')+'>'+esc(feedback)+'</p>'
         +editorHTML(s,records)
@@ -276,7 +387,24 @@
       if(empty)empty.hidden=Boolean(count);
     }
     container.addEventListener('input',ev=>{
-      if(ev.target.matches('[data-rent-search]')) {search=ev.target.value;filter();}
+      const target=ev.target;
+      if(target.matches('[data-rent-search]')) {search=target.value;filter();return;}
+      if(editor?.kind!=='bulk'||!splitDraft)return;
+      if(target.matches('[data-rent-split-total]'))splitDraft.amount=target.value;
+      else if(target.matches('[data-rent-split-custom]')&&splitDraft.selected.has(target.dataset.rentSplitCustom))
+        splitDraft.custom[target.dataset.rentSplitCustom]=target.value;
+      else return;
+      updateSplitPreview();
+    });
+    container.addEventListener('change',ev=>{
+      if(editor?.kind!=='bulk'||!splitDraft)return;
+      const target=ev.target;
+      if(target.matches('[data-rent-split-room]')) splitDraft.room=target.value;
+      else if(target.matches('[data-rent-split-mode]')&&target.checked&&['equal','custom','default'].includes(target.value))splitDraft.mode=target.value;
+      else if(target.matches('[data-rent-split-member]')&&allowedId(target.value)){
+        if(target.checked)splitDraft.selected.add(target.value);else splitDraft.selected.delete(target.value);
+      }else return;
+      splitRender(target.id);
     });
     container.addEventListener('submit', ev => {
       if (!ev.target.matches('[data-rent-form]')||!editor) return;
@@ -299,12 +427,13 @@
         return save(s,'সদস্য সেভ হয়েছে।','Resident saved.');
       }
       if(kind==='bulk') {
-        const room=short(f.get('room'),30), raw=String(f.get('split')??'').trim(), split=raw?halalas(raw):null;
-        if(raw&&split===null) return fail('সঠিক SAR অঙ্ক দিন।','Enter a valid SAR amount.');
-        const residents=s.residents.filter(p=>!p.archived&&(!room||p.room===room));
-        const made=bootstrap(s,month,residents,split);
-        if(!made) return fail('ভাড়া বসানোর মতো নতুন সক্রিয় সদস্য নেই।','No eligible active residents without a rent charge.');
-        return save(s,'এই মাসের ভাড়া বসানো হয়েছে।','Monthly rent set up.');
+        if(!splitDraft)return;
+        const ids=[...splitDraft.selected], p=readPlan(s);
+        if(!p.ok)return updateSplitPreview();
+        if(p.changes&&!window.confirm(t('এই মাসে আগে বসানো ভাড়ার অঙ্ক বদলাবে। পুরোনো পেমেন্ট আর অন্য মাসের হিসাব অপরিবর্তিত থাকবে। সেভ করবেন?','Update rent amounts already set for this month? Existing payments and other months will stay unchanged.')))return;
+        const outcome=applySplit(s,month,ids,splitDraft.amount,splitDraft.mode,splitDraft.custom);
+        if(outcome.ok&&save(s,'এই মাসের ভাড়া ভাগ করে সেভ হয়েছে।','Rent split saved for this month.'))splitDraft=null;
+        return;
       }
       if(kind==='charge') {
         const rent=halalas(f.get('rent')), extra=halalas(f.get('extra')||'0');
@@ -341,9 +470,9 @@
       if(action==='prev'||action==='next'){
         const next=ctx.monthShift(month,action==='prev'?-1:1);
         if(monthValid(next||'')) month=next;
-        editor=null;showCopy=false;openHistory.clear();render();return;
+        editor=null;splitDraft=null;showCopy=false;openHistory.clear();render();return;
       }
-      if(action==='cancel'){editor=null;render();return;}
+      if(action==='cancel'){editor=null;splitDraft=null;render();return;}
       if(action==='summary'){showCopy=!showCopy;render();return;}
       if(action==='copy'){
         const input=container.querySelector('textarea[readonly]');
@@ -351,11 +480,22 @@
         try {await navigator.clipboard.writeText(input.value);fail('সারাংশ কপি হয়েছে।','Statement copied.');}
         catch {input?.focus();input?.select();fail('লেখা বাছাই করা হয়েছে, ফোনের Copy চাপুন।','Text selected. Use your device’s Copy command.');} return;
       }
-      if(action==='person'||action==='bulk'||action==='charge'||action==='payment'){
-        editor={kind:action,id,pid};render(true);return;
-      }
       const s=read();
       if(!s)return render();
+      if(action==='split-pick'||action==='split-clear'){
+        if(!splitDraft)return;
+        if(action==='split-clear')splitDraft.selected.clear();
+        else for(const p of shownMembers(s))splitDraft.selected.add(p.id);
+        splitRender();container.querySelector('[data-rent-action="'+action+'"]')?.focus?.({preventScroll:true});return;
+      }
+      if(action==='person'||action==='bulk'||action==='charge'||action==='payment'){
+        if(action==='bulk'){
+          const recorded=getMonth(s,month);
+          splitDraft={amount:'',mode:'equal',room:'',custom:Object.create(null),
+            selected:new Set(s.residents.filter(p=>!p.archived&&!lookup(recorded,p.id)).map(p=>p.id))};
+        }else splitDraft=null;
+        editor={kind:action,id,pid};render(true);return;
+      }
       if(action==='fill-due'){
         const field=container.querySelector('[data-rent-form] input[name=amount]');
         const row=lookup(getMonth(s,month),id);
@@ -383,6 +523,6 @@
     render();
   }
   hub.register({id:'rent',title:['মেসের হিসাব','Shared rent'],summary:['রুমভাড়া, কিস্তি ও বাকি — নাম ধরে','Room rent, installments and balances by resident'],glyph:'⌂',noMonth:true,mount,validateStorage:(key,data)=>key===KEY&&validate(data)});
-  window.HisabRent15=Object.freeze({key:KEY,validate});
-  if (typeof module==='object' && module.exports) module.exports={halalas,monthValid,dateValid,total,rollup,eachShare,bootstrap,priorDue,blank,withCharge,validate};
+  window.HisabRent15=Object.freeze({key:KEY,validate,summary});
+  if (typeof module==='object' && module.exports) module.exports={halalas,monthValid,dateValid,total,rollup,eachShare,bootstrap,priorDue,blank,withCharge,validate,planSplit,applySplit,summaryFor};
 })();

@@ -134,10 +134,10 @@ hub.register({id:'backup',title:['ব্যাকআপ ও রিস্টো�
   }
  });
 }});
-hub.register({id:'privacy',title:['PIN ও ফিঙ্গারপ্রিন্ট','PIN & fingerprint'],summary:['ফোনে অ্যাপ খোলার অনুমতি নিয়ন্ত্রণ করুন','Control access to the installed Android app'],noMonth:true,mount(container,{t}){
+hub.register({id:'privacy',title:['অ্যাপ লক ও স্ক্রিনশট','App lock & screen capture'],summary:['PIN, ফিঙ্গারপ্রিন্ট ও স্ক্রিন ক্যাপচার','PIN, fingerprint and screen capture'],noMonth:true,mount(container,{t}){
  const native=window.HisabPrivacy15;
- container.innerHTML='<section class="hp20-card"><h2>'+t('অ্যাপ লক','App lock')+'</h2><p>'+t('Android অ্যাপের জন্য PIN সেট করুন। ফোনে সমর্থিত শক্তিশালী বায়োমেট্রিক চালু থাকলে সেটিও ব্যবহার করতে পারবেন। এটি অ্যাপের স্ক্রিন লক; হিসাবের ফাইল এনক্রিপ্ট করে না।','Set a PIN for the Android app. Use a strong enrolled biometric if supported. This protects the app screen; it does not encrypt your financial files.')+'</p>'+
- (native?.openSettings?'<div class="hp20-actions"><button type="button" class="hp20-primary">'+t('অ্যাপ লক সেটিংস','Open app lock settings')+'</button></div>':'<p class="hp20-note">'+t('এই সুবিধা Update 015 Android APK-তে আছে, ব্রাউজারে নেই।','This feature is available in the Update 015 Android APK, not in the browser.')+'</p>')+'</section>';
+ container.innerHTML='<section class="hp20-card"><h2>'+t('গোপনীয়তা','Privacy')+'</h2><p>'+t('Android অ্যাপের জন্য PIN সেট করুন। ফোনে সমর্থিত শক্তিশালী বায়োমেট্রিক চালু থাকলে সেটিও ব্যবহার করতে পারবেন। স্ক্রিনশট ও স্ক্রিন রেকর্ডিংও এখানে নিয়ন্ত্রণ করা যাবে। লকটি হিসাবের ফাইল এনক্রিপ্ট করে না।','Set a PIN for the Android app. Use a strong enrolled biometric if supported. You can also control screenshots and screen recordings here. The lock does not encrypt your financial files.')+'</p>'+
+ (native?.openSettings?'<div class="hp20-actions"><button type="button" class="hp20-primary">'+t('গোপনীয়তা সেটিংস খুলুন','Open privacy settings')+'</button></div>':'<p class="hp20-note">'+t('স্ক্রিনশট সুরক্ষাসহ এই সেটিংস Update 018 Android APK-তে আছে, ব্রাউজারে নয়।','These settings, including screen capture protection, are in the Update 018 Android APK, not the browser.')+'</p>')+'</section>';
  container.querySelector('button')?.addEventListener('click',()=>{try{native.setLanguage?.(document.documentElement.lang==='en'?'en':'bn');native.openSettings();}catch{}});
 }});
 })();

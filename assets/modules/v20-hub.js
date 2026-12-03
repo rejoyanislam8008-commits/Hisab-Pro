@@ -1,10 +1,11 @@
-/* Hisab Pro 015: additive dashboard and feature registry. */
+/* Hisab Pro 018: dynamic feature registry and dashboard compatibility. */
 (() => {
 'use strict';
 const api=window.HisabProAPI,hook=window.HisabProV17;
 if(!api||!hook)return;
 const prefix='hisab-pro-015:', features=new Map(), owned=new Set();
 const priority=['rent','autoattendance','planner','salary','bills','alarms','report','remit','receivable','backup','privacy'];
+const ids=()=>[...new Set([...priority,...features.keys()])].filter(id=>features.has(id));
 const t=(bn,en)=>window.HisabLanguage14?.t?.(bn,en)??bn;
 const lang=()=>document.documentElement.lang==='en'?'en':'bn';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -18,7 +19,7 @@ function monthShift(s,delta){if(typeof s!=='string'||!validMonth(s))s=today().sl
 function money(amount,currency){const v=Number(amount);if(!Number.isFinite(v))return '—';return new Intl.NumberFormat(lang()==='en'?'en-GB':'bn-BD',{maximumFractionDigits:2,minimumFractionDigits:0}).format(v)+(currency?' '+currency:'');}
 const root=()=>document.getElementById('app-main');
 const monthTitle=m=>new Intl.DateTimeFormat(lang()==='en'?'en-GB':'bn-BD',{month:'long',year:'numeric'}).format(new Date(m+'-15T12:00:00'));
-function getRoute(){return location.hash.match(/^#hisab-015-([a-z0-9-]+)$/)?.[1]||'';}
+function getRoute(){return location.hash.match(/^#hisab-015-([a-z0-9_-]+)$/)?.[1]||'';}
 let month=null, lastView='', lastFocus=null, contextId='';
 function register(f){
  if(!f||!keyOk(f.id)||!Array.isArray(f.title)||typeof f.mount!=='function')throw Error('Invalid Hisab 015 feature');
@@ -60,7 +61,7 @@ function links(ids){
 function featureList(type){
  const compact=type==='home';
  const node=document.createElement('section');node.className='hp20-entry hp20-'+type;node.dataset.hp20Entry='';node.dataset.hisab15='';
- node.innerHTML='<div class="hp20-entry-head"><div><span class="hp20-kicker">HISAB PRO · 016</span><h2>'+t('নতুন হিসাবের টুল','New money tools')+'</h2></div>'+(compact?'<button class="hp20-link" type="button" data-hp20-open="all">'+t('সব দেখুন','View all')+' ›</button>':'')+'</div><div class="hp20-tiles'+(compact?'':' hp20-menu-grid')+'">'+links(compact?(window.HisabDashboard16?.priority?.(priority)??priority.slice(0,3)):priority)+'</div>';
+ node.innerHTML='<div class="hp20-entry-head"><div><span class="hp20-kicker">HISAB PRO · 018</span><h2>'+t('নতুন হিসাবের টুল','New money tools')+'</h2></div>'+(compact?'<button class="hp20-link" type="button" data-hp20-open="all">'+t('সব দেখুন','View all')+' ›</button>':'')+'</div><div class="hp20-tiles'+(compact?'':' hp20-menu-grid')+'">'+links(compact?(window.HisabDashboard16?.priority?.(ids())??ids().slice(0,3)):(window.HisabDashboard16?.orderTools?.(ids())??ids()))+'</div>';
  return node;
 }
 function paint(){
@@ -84,11 +85,11 @@ function paint(){
  contextId=route;
  if(!validMonth(month))month=today().slice(0,7);
  const noMonth=route==='all'||f?.noMonth;
- main.innerHTML='<section class="hp20-screen" data-hisab15 data-hp20-screen data-hp20-feature="'+esc(route)+'"><button type="button" class="hp20-back" data-hp20-back>‹ '+t('ফিরে যান','Back')+'</button><div class="hp20-screen-head"><div><span class="hp20-kicker">HISAB PRO · 016</span><h1 class="hp20-title" tabindex="-1">'+esc(f?t(...f.title):t('নতুন হিসাবের টুল','New money tools'))+'</h1>'+(f?.summary?'<p>'+esc(t(...f.summary))+'</p>':'')+'</div><span class="hp20-feature-icon">'+icon(route)+'</span></div>'+
+ main.innerHTML='<section class="hp20-screen" data-hisab15 data-hp20-screen data-hp20-feature="'+esc(route)+'"><button type="button" class="hp20-back" data-hp20-back>‹ '+t('ফিরে যান','Back')+'</button><div class="hp20-screen-head"><div><span class="hp20-kicker">HISAB PRO · 018</span><h1 class="hp20-title" tabindex="-1">'+esc(f?t(...f.title):t('নতুন হিসাবের টুল','New money tools'))+'</h1>'+(f?.summary?'<p>'+esc(t(...f.summary))+'</p>':'')+'</div><span class="hp20-feature-icon">'+icon(route)+'</span></div>'+
  (!noMonth?'<div class="hp20-month"><button type="button" data-hp20-month="-1" aria-label="'+t('আগের মাস','Previous month')+'">‹</button><strong>'+esc(monthTitle(month))+'</strong><button type="button" data-hp20-month="1" aria-label="'+t('পরের মাস','Next month')+'">›</button></div>':'')+
  '<div id="hp20-content"></div></section>';
  const content=main.querySelector('#hp20-content');
- if(!f){content.innerHTML='<div class="hp20-tiles hp20-menu-grid">'+links(priority)+'</div>';return;}
+ if(!f){content.innerHTML='<div class="hp20-tiles hp20-menu-grid">'+(window.HisabDashboard16?.renderAllTools?.()??links(ids()))+'</div>';return;}
  const ctx={t,esc,month,api,today,money,uid,monthShift,db,save,refresh:paint,toast,open,close:leave};
  try{f.mount(content,ctx);}catch(e){console.error('Hisab Pro feature',route,e);content.innerHTML='<p class="hp20-note" role="alert">'+t('এই অংশটি এখন খুলতে পারিনি। আগের হিসাব অপরিবর্তিত।','This feature could not open. Existing records are unchanged.')+'</p>';}
 }
@@ -107,6 +108,6 @@ document.addEventListener('click',e=>{
  else{month=monthShift(month,Number(found.dataset.hp20Month));paint();}
 },true);
 window.addEventListener('popstate',()=>{api.render();if(!getRoute())lastFocus?.focus({preventScroll:true});});
-window.Hisab15={register,t,esc,db,save,open,leave,paint,uid,prefix,knownKeys:()=>[...owned],listFeatures:()=>priority.map(id=>features.get(id)).filter(Boolean).map(({id,title,summary})=>({id,title,summary})),renderLinks:links};
+window.Hisab15={register,t,esc,db,save,open,leave,paint,uid,prefix,knownKeys:()=>[...owned],listFeatures:()=>ids().map(id=>features.get(id)).map(({id,title,summary})=>({id,title,summary})),renderLinks:links};
 document.addEventListener('DOMContentLoaded',()=>api.render(),{once:true});
 })();

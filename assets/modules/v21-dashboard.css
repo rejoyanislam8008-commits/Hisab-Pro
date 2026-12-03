@@ -82,3 +82,36 @@
 @media(max-width:340px){.hp21-pick-grid{grid-template-columns:1fr}}
 @media(min-width:680px){.hp21-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.hp21-pick-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media print{.hp21-home-toolbar,.hp21-settings-link,.hp21-config,.hp21-attendance-home .hp21-plain-button{display:none!important}}
+/* Update 018 — independent tool visibility/pins, mobile list controls, private-by-default rent summary. */
+.hp21-rent-home{
+  --h21-paper:var(--paper,#fff8ee);--h21-panel:var(--panel,#f4e7d5);
+  --h21-ink:var(--ink,#251c15);--h21-muted:var(--muted,#584737);
+  --h21-edge:var(--outline,#cfb89a);--h21-accent:var(--accent,#805014);
+  color:var(--h21-ink);min-width:0;
+}
+.hp21-rent-home .hp21-plain-button{margin-top:4px}
+.hp21-rent-home button:focus-visible{outline:2px solid var(--h21-accent);outline-offset:2px}
+.hp21-old-glyph{font-size:18px;font-weight:850;line-height:1}
+.hp21-config .hp21-all-tools{gap:0}
+.hp21-config .hp21-tool-row{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
+  gap:6px;padding:4px 0;min-width:0;
+}
+.hp21-config .hp21-tool-row[hidden],.hp21-config [data-hp21-no-results][hidden]{display:none!important}
+.hp21-config .hp21-tool-row>strong{min-width:0;overflow-wrap:anywhere}
+.hp21-tool-toggles{display:flex;flex-wrap:wrap;align-items:center;gap:7px}
+.hp21-tool-toggles .hp21-toggle{min-height:44px;font-size:12px;padding:2px 3px;margin:0;flex:initial}
+.hp21-tool-toggles .hp21-toggle input[type=checkbox]{margin-inline-end:0}
+.hp21-tool-search{display:grid;gap:4px;margin:10px 0 6px;color:var(--h21-ink);font-size:13px;font-weight:700}
+.hp21-tool-search input{
+  box-sizing:border-box;min-width:0;width:100%;min-height:44px;border:1px solid var(--h21-edge);
+  border-radius:10px;padding:8px 10px;color:var(--h21-ink);background:var(--h21-paper);font:inherit;
+}
+.hp21-filtering .hp21-row-move{display:none}
+.hp21-muted-banner{background:var(--h21-panel);border-radius:9px;padding:6px;margin:5px 0}
+.hp21-save-top{margin-top:9px}
+@media(max-width:470px){
+  .hp21-config .hp21-tool-row{grid-template-columns:minmax(0,1fr) auto;gap:0 6px;}
+  .hp21-config .hp21-tool-row>strong{grid-column:1/-1;padding-top:4px}
+}
+@media print{.hp21-rent-home .hp21-plain-button{display:none!important}}
