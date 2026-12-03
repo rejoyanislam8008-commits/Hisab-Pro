@@ -1,5 +1,5 @@
-const CACHE_NAME = 'hisab-pro-v1.3.1-editorial';
-const APP_FILES = ['./', './index.html', './styles.css', './app.js', './v11.js', './v11.css', './v12.js', './v12.css', './v121.js', './v121.css', './v122.js', './v122.css', './v13.js', './v13.css', './v131.js', './v131.css', './manifest.webmanifest', './assets/logo.svg', './assets/app-icon.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/avatar.svg'];
+const CACHE_NAME = 'hisab-pro-v1.3.2-premium-duo-modules';
+const APP_FILES = ['./', './index.html', './styles.css', './app.js', './assets/modules/v11.js', './assets/modules/v11.css', './assets/modules/v12.js', './assets/modules/v12.css', './assets/modules/v121.js', './assets/modules/v121.css', './assets/modules/v122.js', './assets/modules/v122.css', './assets/modules/v13.js', './assets/modules/v13.css', './assets/modules/v131.js', './assets/modules/v131.css', './assets/modules/v132.js', './assets/modules/v132.css', './manifest.webmanifest', './assets/logo.svg', './assets/app-icon.svg', './assets/icon-192.png', './assets/icon-512.png', './assets/avatar.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(APP_FILES)).then(() => self.skipWaiting()));
 });
