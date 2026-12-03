@@ -741,6 +741,51 @@ jobs:
           tree.write(manifest,encoding='utf-8',xml_declaration=True)
           print('Installed Hisab Pro 016 opt-in personal alarm clock.')
           PYALARMS16
+      - name: Install Update 018 personal alarm tones
+        shell: bash
+        run: |
+          python3 - <<'PYALARMS18'
+          from pathlib import Path
+          import base64
+          import hashlib
+          import json
+
+          root = Path("android/app/src/main")
+          asset = Path("dist/assets/hisab-alarm-018-native.json")
+          if not asset.is_file():
+              print("No Update 018 personal alarm package; preceding alarm installer remains in control.")
+              raise SystemExit(0)
+
+          bundle = json.loads(asset.read_text(encoding="utf-8"))
+          if set(bundle) != {"type", "file", "tones"} or bundle["type"] != "hisab-pro-alarm-018-v1":
+              raise SystemExit("Unexpected Update 018 personal alarm package")
+          names = ("dawn", "crystal", "pulse")
+          if set(bundle["tones"]) != set(names):
+              raise SystemExit("Unexpected Update 018 alarm tone files")
+
+          def checked(info, label, max_size):
+              if set(info) != {"base64", "sha256"}:
+                  raise SystemExit("Invalid source metadata: " + label)
+              raw = base64.b64decode(info["base64"], validate=True)
+              if not raw or len(raw) > max_size or hashlib.sha256(raw).hexdigest() != info["sha256"]:
+                  raise SystemExit("Checksum failed: " + label)
+              return raw
+
+          java = checked(bundle["file"], "HisabAlarm16.java", 52000)
+          tones = {k: checked(bundle["tones"][k], k, 175000) for k in names}
+          if any(not raw.startswith(b"OggS") for raw in tones.values()):
+              raise SystemExit("Update 018 alarm tone is not an Ogg recording")
+
+          target = root / "java/com/hisabpro/finance/HisabAlarm16.java"
+          if not target.is_file():
+              raise SystemExit("The existing personal alarm installer (Update 016/017) has not run")
+          resources = root / "res/raw"
+          resources.mkdir(parents=True, exist_ok=True)
+          for name, raw in tones.items():
+              (resources / f"hisab_alarm_018_{name}.ogg").write_bytes(raw)
+          target.write_bytes(java)
+          print("Installed Update 018 personal alarm extension and three original bundled tones.")
+          PYALARMS18
       - name: Bundle offline CC0 adhan recording (verify license source)
         shell: bash
         run: |
