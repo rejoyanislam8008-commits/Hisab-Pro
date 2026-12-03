@@ -97,20 +97,17 @@ jobs:
           for value in "$HISAB_KEYSTORE_BASE64" "$HISAB_STORE_PASSWORD" "$HISAB_KEY_ALIAS" "$HISAB_KEY_PASSWORD"; do
             if [[ -n "$value" ]]; then set_count=$((set_count+1)); fi
           done
-          if [[ "$set_count" == '4' ]]; then
-            printf '%s' "$HISAB_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hisab-release.jks"
-            export HISAB_KEYSTORE_FILE="$RUNNER_TEMP/hisab-release.jks"
-            gradle -p android --no-daemon :app:assembleRelease
-            cp android/app/build/outputs/apk/release/app-release.apk apk-output/Hisab-Pro-SIGNED.apk
-            echo 'Signed release APK created. Use the same signing keystore for future updates.' >> "$GITHUB_STEP_SUMMARY"
-          elif [[ "$set_count" == '0' ]]; then
-            gradle -p android --no-daemon :app:assembleDebug
-            cp android/app/build/outputs/apk/debug/app-debug.apk apk-output/Hisab-Pro-TEST.apk
-            echo 'Test/debug APK created. Different runs may have different debug signatures. Set signing secrets for reliable upgrades without uninstalling.' >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo 'ERROR: Configure ALL FOUR signing secrets or NONE of them.' >&2
+          if [[ "$set_count" != '4' ]]; then
+            echo '::error title=Permanent signing is required::Set all four HISAB signing secrets in GitHub Repository Settings > Secrets and variables > Actions. Refusing to build a disposable Debug APK that cannot upgrade your installed app.'
             exit 1
           fi
+          printf '%s' "$HISAB_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/hisab-release.jks"
+          chmod 600 "$RUNNER_TEMP/hisab-release.jks"
+          export HISAB_KEYSTORE_FILE="$RUNNER_TEMP/hisab-release.jks"
+          gradle -p android --no-daemon :app:assembleRelease
+          cp android/app/build/outputs/apk/release/app-release.apk apk-output/Hisab-Pro-SIGNED.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs apk-output/Hisab-Pro-SIGNED.apk
+          echo 'Signed release APK created. Use the SAME permanent signing keystore for all future upgrades.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Downloadable APK (Actions > run > Artifacts)
         uses: actions/upload-artifact@v4
