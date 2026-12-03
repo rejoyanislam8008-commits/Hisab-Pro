@@ -1,27 +1,107 @@
-/* Update 019: compact, high-contrast red personal-alarm countdowns. */
+/* Update 020: compact personal alarm dashboard and non-clipping native time controls. */
+.hp20-screen[data-hp20-feature="alarms"]{
+  --alarm-chrome:var(--h20-panel,#f6ead9); --alarm-ink:var(--h20-ink,#292218);
+  --alarm-muted:var(--h20-muted,#62513a); --alarm-line:var(--h20-edge,#cebaa1);
+  --alarm-accent:var(--h20-accent,#805014);
+  --alarm-red:#a0202d; --alarm-red-tint:#fff0f0; --alarm-red-line:#efc8ce;
+}
+:where(html[data-theme=dark],html.hp-dark,html[data-hp18-theme=midnight],html[data-hp18-theme=graphite]) .hp20-screen[data-hp20-feature="alarms"]{
+  --alarm-red:#ff9daa; --alarm-red-tint:#372331; --alarm-red-line:#714552;
+}
+.hp20-screen[data-hp20-feature="alarms"] .hp22-alarm-panel{
+  padding:clamp(.75rem,3vw,1rem); border-radius:1rem; min-width:0;
+}
+.hp20-screen[data-hp20-feature="alarms"] .hp22-alarm-overview{
+  border-block-start:.2rem solid var(--alarm-accent);
+}
+.hp22-alarm-head,.hp22-alarm-row-head{
+  display:flex; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;
+  gap:.28rem .54rem; min-width:0;
+}
+.hp20-screen[data-hp20-feature="alarms"] .hp22-alarm-head h2{
+  margin:0; line-height:1.24; font-size:clamp(1rem,3.8vw,1.22rem);
+}
+.hp22-alarm-ready,.hp22-alarm-total,.hp22-alarm-status{
+  display:inline-flex; max-inline-size:100%; color:var(--alarm-muted); background:var(--alarm-chrome);
+  border:1px solid var(--alarm-line); border-radius:999px; padding:.15rem .47rem;
+  font-size:.73rem; font-weight:740; line-height:1.32; overflow-wrap:anywhere;
+}
+.hp22-alarm-ready[data-ready="yes"],.hp22-alarm-status[data-status="on"]{color:var(--h20-good,#145740)}
+.hp22-alarm-ready[data-ready="no"],.hp22-alarm-status[data-status="blocked"]{color:var(--alarm-ink)}
+.hp22-alarm-next{
+  display:grid; gap:.21rem; min-width:0; margin-block-start:.63rem; padding-top:.58rem;
+  border-block-start:1px solid var(--alarm-line);
+}
+.hp22-alarm-next strong,.hp22-alarm-row-head strong{
+  color:var(--alarm-ink); font-size:1rem; line-height:1.34; min-width:0; overflow-wrap:anywhere;
+}
+.hp22-alarm-next time,.hp22-alarm-meta{
+  display:block; color:var(--alarm-muted); font-size:.83rem; line-height:1.4; margin:0; overflow-wrap:anywhere;
+}
 .hp22-alarm-timer{
-  grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:baseline; min-width:0;
-  gap:.15rem .54rem; margin:.25rem 0 .52rem; padding:.47rem .63rem; border-radius:.63rem;
-  background:#fff3f3; border:1px solid #fed1d4; color:#9b2433 !important;
-  font-size:.83rem; line-height:1.33
+  display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; min-width:0;
+  gap:.16rem .54rem; margin:.30rem 0 .14rem; padding:.31rem .52rem; border-radius:.57rem;
+  background:var(--alarm-red-tint); border:1px solid var(--alarm-red-line);
+  color:var(--alarm-red) !important; font-size:.78rem; line-height:1.32
 }
-.hp22-alarm-timer-title{font-weight:680; color:inherit !important}
-.hp22-alarm-digits{display:inline-flex; flex-wrap:wrap; align-items:baseline; gap:.12rem .5rem; min-width:0}
-.hp22-alarm-unit{display:inline-flex; align-items:baseline; gap:.15rem; white-space:nowrap;color:inherit !important}
-.hp22-alarm-unit[hidden]{display:none !important}
-.hp22-alarm-unit b{
-  font-weight:820; font-size:.95rem; font-variant-numeric:tabular-nums;
-  color:inherit !important; margin:0
+.hp22-alarm-timer-title{font-weight:695; color:inherit !important}
+.hp22-alarm-digits{display:inline-flex; align-items:baseline; gap:.36rem; white-space:nowrap; min-width:0}
+.hp22-alarm-digits b{
+  font:780 .98rem/1.16 ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+  font-variant-numeric:tabular-nums; letter-spacing:.015em; color:inherit !important;
+  min-inline-size:8ch; margin:0;
 }
-.hp22-alarm-unit-label{font-size:.74rem; font-weight:655; color:inherit !important}
-.hp22-alarm-timer [data-alarm18-timer-hint]{display:block;flex:0 0 100%;color:inherit !important;font-weight:610}
-.hp22-alarm-timer [data-alarm18-timer-hint][hidden]{display:none}
-.hp22-alarm-audio{grid-column:1/-1}
-.hp22-alarm-audio[role=status]:empty{display:none}
-:where(html[data-theme=dark],html.hp-dark,html[data-hp18-theme=midnight],html[data-hp18-theme=graphite]) .hp22-alarm-timer{
-  background:#321d2a; border-color:#623747; color:#ff9aa7 !important
+.hp22-alarm-days{font-size:.75rem; font-weight:690; color:inherit !important}
+.hp22-alarm-timer :is([data-alarm19-days],[data-alarm18-timer-hint])[hidden]{display:none!important}
+.hp22-alarm-timer [data-alarm18-timer-hint]{
+  display:block; flex:0 0 100%; color:inherit !important; font-weight:620; overflow-wrap:anywhere
 }
-.hp22-alarm-feedback:empty{display:none}
-.hp20-screen .hp22-alarm-submit .hp22-alarm-save{
-  min-height:44px; padding:.5rem 1rem; font-size:.87rem; font-weight:800
+.hp22-alarm-permissions{
+  display:grid; gap:.55rem; margin-block-start:.65rem; border-block-start:1px solid var(--alarm-line);
+  padding-block-start:.61rem;
+}
+.hp22-alarm-permissions p,.hp22-alarm-form-note,.hp22-alarm-no-next,.hp22-alarm-feedback{margin:.33rem 0 .15rem}
+.hp22-alarm-kicker{color:var(--alarm-accent); font-size:.72rem; font-weight:820}
+.hp22-alarm-form{margin-block-start:.52rem; gap:.55rem}
+.hp22-alarm-datetime{
+  display:grid; grid-template-columns:minmax(0,1.12fr) minmax(0,1fr); gap:.50rem; min-width:0;
+}
+.hp22-alarm-datetime label,.hp22-alarm-form>label{min-width:0}
+html.hp18 #app-main .hp20-screen[data-hp20-feature="alarms"] .hp22-alarm-form :is(input:not([type="checkbox"]),select){
+  width:100%; max-width:100%; min-width:0; min-height:44px; padding-inline:.46rem; font-size:1rem;
+}
+html.hp18 #app-main .hp20-screen[data-hp20-feature="alarms"] .hp22-alarm-datetime :is(input[type="date"],input[type="time"]){
+  box-sizing:border-box; max-inline-size:100%; min-inline-size:0; inline-size:100%; min-block-size:44px;
+  color-scheme:inherit; padding-inline:.42rem;
+}
+.hp22-alarm-datetime input::-webkit-calendar-picker-indicator{padding-inline:.12rem; margin:0}
+.hp20-screen[data-hp20-feature="alarms"] .hp22-alarm-toggle{
+  display:flex; align-items:center; gap:.31rem; min-height:44px; margin:0; padding:0 .48rem;
+  border:1px solid var(--alarm-line); border-radius:.55rem; background:var(--alarm-chrome);
+}
+.hp22-alarm-tone{color:var(--alarm-muted)}
+.hp22-alarm-audio[role="status"]:empty,.hp22-alarm-feedback:empty{display:none}
+.hp20-screen[data-hp20-feature="alarms"] :is(.hp20-actions button,button.hp20-btn){
+  min-height:44px; max-width:100%; color:var(--alarm-ink); padding-inline:.58rem;
+  font-size:.82rem; line-height:1.26; white-space:normal; overflow-wrap:anywhere
+}
+.hp20-screen[data-hp20-feature="alarms"] .hp22-alarm-submit .hp22-alarm-save{
+  color:var(--h20-paper); font-weight:800; min-inline-size:min(100%,8.4rem);
+}
+.hp20-screen[data-hp20-feature="alarms"] :is(.hp22-alarm-ringing,.hp22-alarm-row-actions) .hp20-danger{color:var(--alarm-red)}
+.hp22-alarm-ringing{margin-block-start:.50rem}
+.hp22-alarm-list{display:grid; gap:.48rem; margin-block-start:.60rem}
+.hp22-alarm-row{
+  min-width:0; border:1px solid var(--alarm-line); border-radius:.7rem; padding:.55rem;
+}
+.hp22-alarm-row-head+.hp22-alarm-meta{margin-block-start:.14rem}
+.hp22-alarm-row-actions{
+  display:flex; flex-wrap:wrap; gap:.33rem; margin-block-start:.35rem
+}
+@media(max-width:385px){.hp22-alarm-datetime{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:760px){
+  .hp20-screen[data-hp20-feature="alarms"] #hp20-content{
+    grid-template-columns:minmax(0,1.04fr) minmax(0,1fr); align-items:start;
+  }
+  .hp20-screen[data-hp20-feature="alarms"] :is(.hp22-alarm-overview,.hp22-alarm-empty){grid-column:1/-1}
 }

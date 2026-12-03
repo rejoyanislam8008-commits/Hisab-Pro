@@ -40,3 +40,14 @@
 .hp20-rent .hp20-rent-arrears{background:transparent;color:var(--h20-muted)}
 .hp20-rent .hp20-rent-statement{display:grid;min-width:0;gap:8px}
 .hp20-rent .hp20-rent-statement :is(textarea,p,h3){margin:0}
+
+/* 020: separate member management and keep document actions readable on mobile. */
+.hp20-rent .hp20-rent-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:5px;border:1px solid var(--h20-edge);border-radius:13px;background:var(--h20-panel)}
+.hp20-rent .hp20-rent-tabs button{min-height:44px;min-width:0;border:1px solid transparent;border-radius:9px;padding:5px 8px;background:transparent;color:var(--h20-ink);font-weight:800;white-space:normal;overflow-wrap:anywhere}
+.hp20-rent .hp20-rent-tabs button[aria-pressed=true]{color:var(--h20-accent);border-color:var(--h20-edge);background:var(--h20-paper)}
+.hp20-rent .hp20-rent-people,.hp20-rent .hp20-rent-invoices{min-width:0}
+.hp20-rent .hp20-rent-people .hp20-rent-editor{margin-top:12px}
+.hp20-rent .hp20-rent-invoices{margin-top:10px;padding:5px 8px;border:1px solid var(--h20-edge);border-radius:9px;overflow-wrap:anywhere}
+.hp20-rent .hp20-rent-invoices summary{min-height:42px;padding:8px 0;font-weight:800;cursor:pointer}
+.hp20-rent .hp20-rent-invoices :is(ul,p){margin-top:6px;margin-bottom:6px}
+.hp20-rent .hp20-rent-invoice-actions button{min-height:44px;white-space:normal}

@@ -1,4 +1,4 @@
-/* Hisab Pro 016: opt-in, date-keyed attendance with Saudi-local schedule. */
+/* Hisab Pro 020: attendance pay and cash kept separate. Saudi-local opt-in schedule. */
 (() => {
  'use strict';
  const hub=window.Hisab15, app=window.HisabProAPI, hook=window.HisabProV17;
@@ -15,7 +15,29 @@
  const safeNumber=(x,min,max)=>Number.isFinite(Number(x))&&x!==''&&x!==null&&Number(x)>=min&&Number(x)<=max?Math.round(Number(x)*100)/100:null;
  const next=(date,d=1)=>new Date(new Date(date+'T12:00:00Z').valueOf()+d*86400000).toISOString().slice(0,10);
  const weekday=date=>new Date(date+'T12:00:00Z').getUTCDay();
- const earnings=(h,r)=>Math.round(Math.round(h*100)*Math.round(r*100)/100)/100;
+ const round=n=>Math.round((Number(n)||0)*100)/100;
+ const cents=n=>Math.round((Number(n)||0)*100);
+ const earnings=(h,r)=>Math.round(cents(h)*cents(r)/100)/100;
+ const scale=c=>c==='KWD'?1000:100;
+ const minor=(value,c)=>Math.round((Number(value)||0)*scale(c));
+ const moneyCode=x=>typeof x==='string'&&/^[A-Z]{3}$/.test(x)?x:'SAR';
+ const worked=s=>s==='present'||s==='half';
+ const otFactor=()=>Math.max(1,Math.min(20,Number(app.state()?.profile?.otMultiplier)||1.5));
+ function scopedPay(row){
+   if(!row||!worked(row.status))return {regularHours:0,overtimeHours:0,regularPay:0,overtimePay:0,currency:'SAR'};
+   const regularHours=row.hours,overtimeHours=row.overtime||0,rate=row.rate,otRate=row.otRate??round(rate*otFactor());
+   return {regularHours,overtimeHours,regularPay:earnings(regularHours,rate),overtimePay:earnings(overtimeHours,otRate),currency:'SAR',rate,otRate};
+ }
+ function manualPay(row,core,jobs){
+   if(!worked(row.status))return {regularHours:0,overtimeHours:0,regularPay:0,overtimePay:0,currency:moneyCode(core.profile?.currency)};
+   const newer=app.attendancePayParts?.(row);
+   if(newer&&typeof newer.currency==='string')return newer;
+   const p=core.profile||{},j=jobs.get(row.jobId)||p;
+   const regularHours=safeNumber(row.hours,0,24)||0,overtimeHours=safeNumber(row.overtime,0,24)||0;
+   const dayRate=safeNumber(row.wageOverride,0,1e9)>0?Number(row.wageOverride):(safeNumber(j.dailyWage,0,1e9)||0);
+   const regularRate=dayRate/Math.max(.5,Number(j.workHours)||9),otRate=regularRate*Math.max(1,Number(j.otMultiplier)||1.5);
+   return {regularHours,overtimeHours,regularPay:round(dayRate*(row.status==='half'?.5:1)),overtimePay:round(otRate*overtimeHours),currency:moneyCode(p.currency),rate:regularRate,otRate};
+ }
  const zoneFits=z=>typeof z==='string'&&z.length<=64&&/^[A-Za-z0-9_+./-]+$/.test(z)&&(()=>{try{new Intl.DateTimeFormat('en',{timeZone:z});return true;}catch{return false;}})();
  const formatter=new Map();
  function moment(zone,now=new Date()){
@@ -36,8 +58,9 @@
    if(!validDate(key)||!MODES.includes(x.status))return null;
    const status=x.status,work=status==='present'||status==='half';
    const hours=work?safeNumber(x.hours,.01,24):0,rate=work?safeNumber(x.rate,0,50000):0;
-   if(hours===null||rate===null)return null;
-   return {date:key,status,hours,rate,source:['native','auto','manual'].includes(x.source)?x.source:'manual',
+   const overtime=work?safeNumber(x.overtime??0,0,24):0,otRate=work?safeNumber(x.otRate,0,100000):0;
+   if(hours===null||rate===null||overtime===null||hours+overtime>24)return null;
+   return {date:key,status,hours,rate,overtime,otRate:otRate??round(rate*otFactor()),source:['native','auto','manual'].includes(x.source)?x.source:'manual',
     revision:typeof x.revision==='string'?x.revision.slice(0,90):'',note:String(x.note??'').slice(0,160)};
  }
  function readLedger(raw=hub.db(LEDGER,{})){
@@ -85,7 +108,7 @@
    for(let day=s.startDate<cap?cap:s.startDate;day<=on.date;day=next(day)){
      if((day===on.date&&on.time<s.time)||own(d.records,day)||own(d.suppressed,day)||live.has(day))continue;
      const work=weekday(day)!==s.offDay;
-     d.records[day]={date:day,status:work?'present':'off',hours:work?s.hours:0,rate:work?s.rate:0,source:'auto',revision:s.revision,note:''};
+     d.records[day]={date:day,status:work?'present':'off',hours:work?s.hours:0,rate:work?s.rate:0,overtime:0,otRate:work?round(s.rate*otFactor()):0,source:'auto',revision:s.revision,note:''};
      changed.push(day);
    }
    return changed;
@@ -110,25 +133,70 @@
    }catch(error){console.warn('Attendance 016 sync',error);return false;}
    finally{busy=false;}
  }
+ function snapshot(period){
+   const cfg=readSettings(), now=moment(cfg.zone), periodKey=validDate(period)||validMonth(period)?period:now.date.slice(0,7);
+   const dayOnly=validDate(periodKey), matches=d=>d<=now.date&&(dayOnly?d===periodKey:d.startsWith(periodKey+'-'));
+   const core=app.state()||{},p=core.profile||{},jobs=new Map(A(core.jobs).map(j=>[j.id,j]));
+   const legacy=manualRows(),live=manualDates(legacy),workDays=new Set(),reg=readLedger(),amounts=new Map();
+   let regularHours=0,overtimeHours=0,manualHours=0,manualEarnings=0,autoRegular=0,autoOvertime=0,autoEarnings=0,autoRegularPay=0,autoOvertimePay=0,autoDays=0,offDays=0;
+   const pay=parts=>{
+     const {regularHours:h,overtimeHours:ot,regularPay,overtimePay,currency}=parts;
+     regularHours+=h;overtimeHours+=ot;
+     const prior=amounts.get(currency)||{regular:0,overtime:0};
+     prior.regular+=minor(regularPay,currency);prior.overtime+=minor(overtimePay,currency);amounts.set(currency,prior);
+     return minor(regularPay,currency)+minor(overtimePay,currency);
+   };
+   for(const row of legacy){
+     if(!matches(row.date)||!worked(row.status))continue;
+     const b=manualPay(row,core,jobs);workDays.add(row.date);const value=pay(b);
+     if(b.currency===moneyCode(p.currency))manualEarnings+=value;
+     manualHours+=b.regularHours+b.overtimeHours;
+   }
+   for(const [d,row] of Object.entries(reg.records)){
+     if(!matches(d)||live.has(d)||(reg.suppressed[d]&&row.source!=='manual'))continue;
+     if(row.status==='off')offDays++;
+     if(!worked(row.status))continue;
+     const b=scopedPay(row);workDays.add(d);autoDays++;autoEarnings+=pay(b);autoRegular+=b.regularHours;autoOvertime+=b.overtimeHours;autoRegularPay+=cents(b.regularPay);autoOvertimePay+=cents(b.overtimePay);
+   }
+   const profileCode=moneyCode(p.currency),wallets=new Map(A(core.wallets).map(w=>[w.id,w]));
+   const cash=new Map(),touch=code=>{if(!cash.has(code))cash.set(code,{currency:code,income:0,expenses:0,net:0});return cash.get(code);};
+   touch(profileCode);
+   const walletEngine=window.HisabWallet20;
+   let moves=[];
+   try {moves=A(walletEngine?.snapshot?.(core,now.date)?.moves);}catch{}
+   const knownMoves=new Set(moves.map(move=>String(move.id)));
+   for(const row of A(core.transactions)){
+     if(!row||!validDate(row.date)||!matches(row.date)||!['income','expense'].includes(row.type))continue;
+     // A wallet engine move already describes its fee; do not count its tied expense as a second expense.
+     if(row.type==='expense'&&row.transferId&&knownMoves.has(String(row.transferId)))continue;
+     if(!Number.isFinite(Number(row.amount))||Number(row.amount)<0||Number(row.amount)>1e12)continue;
+     const code=moneyCode(app.txnCurrency20?.(row)||row.currency||wallets.get(row.walletId)?.currency||profileCode);
+     const entry=touch(code);
+     entry[row.type==='income'?'income':'expenses']+=Math.round(Number(row.amount)*scale(code));
+   }
+   for(const move of moves){
+     if(!validDate(move.date)||!matches(move.date)||!move.fee)continue;
+     const code=moneyCode(move.from?.currency);
+     const paid=walletEngine?.numberOf?.(move.fee,code);
+     if(Number.isFinite(paid)&&paid>=0)touch(code).expenses+=Math.round(paid*scale(code));
+   }
+   const ledgers=[...cash.values()].map(x=>({currency:x.currency,income:x.income/scale(x.currency),
+      expenses:x.expenses/scale(x.currency),net:(x.income-x.expenses)/scale(x.currency)}));
+   const ledger=ledgers.find(x=>x.currency===profileCode);
+   const wages=[...amounts.entries()].map(([currency,parts])=>({currency,regular:parts.regular/scale(currency),overtime:parts.overtime/scale(currency),amount:(parts.regular+parts.overtime)/scale(currency)}));
+   const afterExpensesByCurrency=wages.map(w=>({currency:w.currency,amount:(Math.round(w.amount*scale(w.currency))-
+     (cash.get(w.currency)?.expenses||0))/scale(w.currency)}));
+   const same=wages.find(w=>w.currency===ledger.currency);
+   const mixed=wages.some(w=>w.currency!==ledger.currency)||ledgers.some(w=>w.currency!==ledger.currency&&w.expenses>0);
+   return {period:periodKey,days:workDays.size,regularHours:round(regularHours),overtimeHours:round(overtimeHours),hours:round(regularHours+overtimeHours),
+     wages,ledger,ledgers,afterExpensesByCurrency,afterExpenses:mixed||!same?null:round(same.amount-ledger.expenses),afterExpensesCurrency:mixed||!same?null:ledger.currency,
+     scoped:{earnings:autoEarnings/100,regularPay:autoRegularPay/100,overtimePay:autoOvertimePay/100,regularHours:round(autoRegular),overtimeHours:round(autoOvertime),days:autoDays,currency:'SAR'},
+     manualHours:round(manualHours),manualEarnings:manualEarnings/scale(profileCode),offDays};
+ }
  function summary(month){
-   const s=readSettings(),on=moment(s.zone),m=validMonth(month)?month:on.date.slice(0,7), d=readLedger();
-   const core=app.state()||{},all=manualRows(),live=manualDates(all),manualDatesPay=new Set();
-   const jobs=new Map(A(core.jobs).map(j=>[j.id,j])),p=core.profile||{},manualCurrency=/^[A-Z]{3}$/.test(p.currency||'')?p.currency:'SAR';
-   let manualHours=0,manualEarnings=0,autoHours=0,autoEarnings=0,autoDays=0,offDays=0,plannedHours=0,plannedDays=0,temp=0;
-   for(const row of all){
-     if(!row.date.startsWith(m+'-')||row.date>on.date||!['present','half'].includes(row.status))continue;
-     manualDatesPay.add(row.date);
-     const j=jobs.get(row.jobId)||p,rate=safeNumber(row.wageOverride,0,1e9)>0?Number(row.wageOverride):safeNumber(j.dailyWage,0,1e9)||0;
-     const hrs=safeNumber(row.hours,0,24)||0,ot=safeNumber(row.overtime,0,24)||0;
-     manualHours+=hrs+ot;temp+=rate*(row.status==='half'?.5:1)+ot*rate/Math.max(.5,Number(j.workHours)||9)*Math.max(1,Number(j.otMultiplier)||1.5);
-   }
-   manualEarnings=Math.round(temp*100)/100;
-   for(const [day,r] of Object.entries(d.records)){
-     if(!day.startsWith(m+'-')||day>on.date||live.has(day)||(d.suppressed[day]&&r.source!=='manual'))continue;
-     if(r.status==='off')offDays++;
-     if(!['present','half'].includes(r.status))continue;
-     autoDays++;autoHours+=r.hours;autoEarnings+=Math.round(earnings(r.hours,r.rate)*100);
-   }
+   const s=readSettings(),on=moment(s.zone),m=validMonth(month)?month:on.date.slice(0,7),d=readLedger(),b=snapshot(m);
+   const live=manualDates(manualRows());
+   let plannedHours=0,plannedDays=0;
    if(s.enabled){
      const first=m+'-01';
      for(let day=first;day.startsWith(m+'-');day=next(day)){
@@ -136,13 +204,12 @@
        plannedDays++;plannedHours+=s.hours;
      }
    }
-   const auto=autoEarnings/100;
-   return {hours:Math.round((autoHours+manualHours)*100)/100,earnings:Math.round((auto+(manualCurrency==='SAR'?manualEarnings:0))*100)/100,days:autoDays+manualDatesPay.size,
-    autoHours:Math.round(autoHours*100)/100,autoEarnings:auto,autoDays,offDays,
-    manualHours:Math.round(manualHours*100)/100,manualEarnings,manualCurrency,
-    plannedHours:Math.round(plannedHours*100)/100,plannedDays,enabled:s.enabled,zone:s.zone,currency:'SAR'};
+   return {...b,earnings:b.wages.find(x=>x.currency==='SAR')?.amount??0,
+     autoHours:round(b.scoped.regularHours+b.scoped.overtimeHours),autoEarnings:b.scoped.earnings,autoDays:b.scoped.days,
+     manualCurrency:b.ledger.currency,plannedHours:round(plannedHours),plannedDays,enabled:s.enabled,zone:s.zone,currency:'SAR'};
  }
  window.HisabAttendance16={summary,sync};
+ window.HisabAttendance20={daily:day=>validDate(day)?snapshot(day):null,month:month=>validMonth(month)?snapshot(month):null};
  const labels={present:['উপস্থিত','Present'],off:['ছুটি','Off'],absent:['অনুপস্থিত','Absent'],leave:['ছুটি (ম্যানুয়াল)','Leave'],half:['অর্ধদিবস','Half day']};
  const weekdays=[['রবিবার','Sunday'],['সোমবার','Monday'],['মঙ্গলবার','Tuesday'],['বুধবার','Wednesday'],['বৃহস্পতিবার','Thursday'],['শুক্রবার','Friday'],['শনিবার','Saturday']];
  const dateText=(c,s)=>validDate(s)?new Intl.DateTimeFormat(c.t('bn-BD','en-GB'),{year:'numeric',month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(s+'T12:00:00Z')):s;
@@ -158,46 +225,164 @@
    if(zoneFits(hostZone)&&!zones.some(x=>x[0]===hostZone))zones.push([hostZone,text('ফোনের সময় · ','Device zone · ')+hostZone]);
    if(!zones.some(x=>x[0]===s.zone))zones.push([s.zone,s.zone]);
    const dayOptions=[...weekdays.map((b,i)=>[i,text(...b)]),[-1,text('সাপ্তাহিক ছুটি নেই','No weekly day off')]];
-   const isEdit=validDate(editDay),given=isEdit?d.records[editDay]:null,editStatus=given?.status||'present';
-   const dateValue=isEdit?editDay:on.date;
+   const isEdit=validDate(editDay),dateValue=isEdit?editDay:on.date,given=d.records[dateValue],editStatus=given?.status||'present';
    const items=Object.entries(d.records).filter(([day])=>day.startsWith(m+'-')).sort((a,b)=>b[0].localeCompare(a[0]));
    const ignored=Object.keys(d.suppressed).filter(day=>day.startsWith(m+'-')&&!own(d.records,day)).sort().reverse();
    const notifications=actualNative&&nativeStatus.notifications===true;
    const scheduledStatus=actualNative?(notifications?text('Android-এ দৈনিক অটো হাজিরা ও নোটিফিকেশন প্রস্তুত।','Daily Android attendance and notifications are ready.'):text('Android দৈনিক হাজিরা রাখতে পারবে; নোটিফিকেশনের অনুমতি নেই বা যাচাই হয়নি।','Android can record daily attendance; notification permission is off or unverified.')):
      text('এখন অ্যাপ খোলা বা আবার খোলার সময় বাকি দিন সেভ হবে। বন্ধ অবস্থায় নোটিফিকেশন নিশ্চিত নয়।','Pending days will be saved when the app is open or reopened. Closed-app notifications are not confirmed.');
-   const metric=(bn,en,v)=>'<div class="hp20-card"><small>'+text(bn,en)+'</small><br><strong>'+esc(v)+'</strong></div>';
-   container.innerHTML='<p class="hp20-note">'+text('এটি তোমার নির্ধারিত হাজিরা, কাজের প্রমাণ নয়। ভুল দিন বদলাতে বা বাদ দিতে পারো। প্রকৃত আয় বা ওয়ালেটে টাকা যোগ হয় না।','Attendance follows your schedule; it is not proof of work. Correct or skip any day. This does not add cash or a ledger income.')+'</p>'+
-    '<div class="hp20-grid">'+metric('এই মাসে অটো কাজের দিন','Recorded automatic workdays',number(c,tot.autoDays))+metric('অটো কাজের ঘণ্টা','Automatic hours',number(c,tot.autoHours))+
-    metric('হার অনুযায়ী মোট','Estimated earned',c.money(tot.autoEarnings,'SAR'))+metric('অটো ছুটি','Automatic days off',number(c,tot.offDays))+metric('পরিকল্পিত বাকি ঘণ্টা','Scheduled future hours',number(c,tot.plannedHours))+'</div>'+
-    '<form class="hp20-card" data-at16="config"><h3>'+text('দৈনিক অটো হাজিরা','Daily automatic attendance')+'</h3><div class="hp20-grid">'+
+   const metric=(bn,en,v)=>'<div><small>'+text(bn,en)+'</small><strong>'+esc(v)+'</strong></div>';
+   const canPrint=typeof window.HisabPrint19?.open==='function';
+   const printButton=(period,day)=>canPrint?'<button type="button" data-at20-print="'+esc(period)+'" class="hp20-link"><span aria-hidden="true">▤</span> '+text(day?'দিনের PDF':'মাসের PDF',day?'Day PDF':'Month PDF')+'</button>':'';
+   container.innerHTML='<div class="hp20-card hp20-at20-card" data-hisab15><div class="hp20-at20-title"><h3>'+text('মাসের হাজিরার হিসাব','Monthly attendance')+'</h3>'+printButton(m,false)+'</div>'+
+    '<div class="hp20-at20-metrics">'+metric('কর্মদিবস','Workdays',number(c,tot.days))+metric('ডিউটি ঘণ্টা','Duty hours',number(c,tot.regularHours))+
+    metric('ওভারটাইম','Overtime',number(c,tot.overtimeHours))+metric('অর্জিত বেতন · হিসাব','Estimated earned pay',moneyRows(c,tot.wages))+
+    metric('খাতার আয়','Recorded income',ledgerText(c,tot,'income'))+
+    metric('খাতার খরচ','Recorded expenses',ledgerText(c,tot,'expenses'))+'</div><p class="hp20-note">'+text('অর্জিত বেতন অনুমান; ওয়ালেটে যোগ হয় না।','Estimated earned pay is not added to your wallet.')+'</p></div>'+
+    '<form class="hp20-card hp20-at20-card" data-at16="config" data-hisab15><div class="hp20-at20-title"><h3><span aria-hidden="true">◷</span> '+text('দৈনিক কাজের রুটিন','Daily work routine')+'</h3><span class="hp20-at20-chip">'+(s.enabled?text('চালু','On'):text('বন্ধ','Off'))+'</span></div><div class="hp20-at20-fields">'+
     '<label>'+text('সময় অঞ্চল','Time zone')+' <select name="zone">'+opts(zones,s.zone,esc)+'</select></label>'+
     '<label>'+text('কাজের ঘণ্টা / দিন','Work hours per day')+' <input type="number" name="hours" min=".01" max="24" step=".01" inputmode="decimal" value="'+esc(s.hours)+'" required></label>'+
     '<label>'+text('ঘণ্টাপ্রতি রেট (SAR)','Rate per hour (SAR)')+' <input type="number" name="rate" min=".01" max="50000" step=".01" inputmode="decimal" value="'+esc(s.rate||'')+'" required></label>'+
     '<label>'+text('সেভ করার স্থানীয় সময়','Local posting time')+' <input type="time" name="time" value="'+esc(s.time)+'" required></label>'+
-    '<label>'+text('সাপ্তাহিক ছুটি','Weekly day off')+' <select name="offDay">'+opts(dayOptions,s.offDay,esc)+'</select></label></div>'+
+    '<label>'+text('সাপ্তাহিক ছুটি','Weekly day off')+' <select name="offDay">'+opts(dayOptions,s.offDay,esc)+'</select></label></div><p class="hp20-at20-result" data-at20-routine aria-live="polite"></p>'+
     '<label><input type="checkbox" name="enabled" '+(s.enabled?'checked':'')+'> '+text('সূচি অনুযায়ী অটো সেভ চালু','Automatically save scheduled days')+'</label>'+
     '<label><input type="checkbox" name="notifyOff" '+(s.notifyOff?'checked':'')+'> '+text('সাপ্তাহিক ছুটির নোটিফিকেশন চাই','Notify me on my weekly day off')+'</label>'+
     '<div class="hp20-actions"><button type="submit">'+text('সূচি সেভ','Save schedule')+'</button>'+(s.enabled?'<button type="button" data-at16-action="stop">'+text('অটো সেভ বন্ধ','Turn automatic saving off')+'</button>':'')+'</div>'+
     '<p class="hp20-note" role="status">'+(s.enabled?esc(scheduledStatus):text('বন্ধ আছে। চালু করার আগের কোনো দিন অটো তৈরি হবে না।','Off. Days before opt-in are not created automatically.'))+'</p>'+(s.enabled&&actualNative&&!notifications?'<button type="button" data-at16-action="permission">'+text('নোটিফিকেশন অনুমতি','Allow notifications')+'</button>':'')+'</form>'+
-    '<form class="hp20-card" data-at16="day"><h3>'+text('দিন সংশোধন বা বাদ দিন','Edit or skip a day')+'</h3>'+
+    '<form class="hp20-card hp20-at20-card" data-at16="day" data-hisab15><div class="hp20-at20-title"><h3><span aria-hidden="true">▦</span> '+text('দিনের হাজিরা','Daily attendance')+'</h3>'+printButton(dateValue,true)+'</div>'+
     '<p class="hp20-note">'+text('পুরোনো হাজিরা এডিটরে হাতে লিখে রাখা দিন আলাদা থাকবে। একই দিনে হাতে লেখা রেকর্ড থাকলে সেটিই আগে দেখানো হয়।','Manual entries in the original attendance editor stay separate. A manual entry takes precedence on the same date.')+'</p>'+
-    '<div class="hp20-grid"><label>'+text('তারিখ','Date')+' <input name="date" type="date" value="'+esc(dateValue)+'" required></label>'+
+    '<div class="hp20-at20-fields"><label>'+text('তারিখ','Date')+' <input name="date" type="date" value="'+esc(dateValue)+'" max="'+esc(on.date)+'" required></label>'+
     '<label>'+text('অবস্থা','Status')+' <select name="status">'+opts(MODES.map(x=>[x,text(...labels[x])]),editStatus,esc)+'</select></label>'+
-    '<label>'+text('ঘণ্টা','Hours')+' <input name="hours" type="number" min="0" max="24" step=".01" inputmode="decimal" value="'+esc(given?.hours??s.hours)+'"></label>'+
+    '<label>'+text('ডিউটি ঘণ্টা','Duty hours')+' <input name="hours" type="number" min="0" max="24" step=".01" inputmode="decimal" value="'+esc(given?.hours??s.hours)+'"></label>'+
     '<label>'+text('ঘণ্টাপ্রতি SAR','SAR per hour')+' <input name="rate" type="number" min="0" max="50000" step=".01" inputmode="decimal" value="'+esc(given?.rate??s.rate)+'"></label>'+
-    '<label>'+text('নোট (ঐচ্ছিক)','Note (optional)')+' <input name="note" maxlength="160" value="'+esc(given?.note||'')+'"></label></div><div class="hp20-actions">'+
+    '<label>'+text('ওভারটাইম ঘণ্টা','Overtime hours')+' <input name="overtime" type="number" min="0" max="24" step=".01" inputmode="decimal" value="'+esc(given?.overtime??0)+'"></label>'+
+    '<label>'+text('ওভারটাইম SAR/ঘণ্টা (ঐচ্ছিক)','Overtime SAR/hr (optional)')+' <input name="otRate" type="number" min="0" max="100000" step=".01" inputmode="decimal" value="'+esc(given?.otRate??'')+'" placeholder="'+esc(text('ডিফল্ট হার × ','Default rate × ')+number(c,otFactor()))+'"></label>'+
+    '<label class="hp20-at20-wide">'+text('নোট (ঐচ্ছিক)','Note (optional)')+' <input name="note" maxlength="160" value="'+esc(given?.note||'')+'"></label></div><div data-at20-day-preview aria-live="polite"></div><div class="hp20-actions">'+
     '<button type="submit">'+text('দিন সেভ','Save day')+'</button><button type="button" data-at16-action="skip">'+text('বাদ / আনডু','Skip / undo')+'</button></div></form>'+
     '<section class="hp20-card"><h3>'+text('এই মাসের অটো হাজিরা','This month’s automatic attendance')+'</h3>'+
     (items.length||ignored.length?'<div class="hp20-grid">'+items.map(([date,r])=>{
       const over=live.has(date)||(d.suppressed[date]&&r.source!=='manual');
-      return '<article class="hp20-card"><strong>'+esc(dateText(c,date))+'</strong><p>'+text(...labels[r.status])+' · '+esc(number(c,r.hours))+' '+text('ঘণ্টা','hours')+' · '+esc(c.money(earnings(r.hours,r.rate),'SAR'))+'</p>'+
+      return '<article class="hp20-card"><strong>'+esc(dateText(c,date))+'</strong><p>'+text(...labels[r.status])+' · '+esc(number(c,r.hours+(r.overtime||0)))+' '+text('ঘণ্টা','hours')+' · '+esc(c.money(round(scopedPay(r).regularPay+scopedPay(r).overtimePay),'SAR'))+'</p>'+
        (over?'<small>'+text('হাতে লেখা হাজিরা এই অটো রেকর্ডকে সরিয়েছে; মোটে যোগ হয়নি।','A manual entry superseded this automatic row; it is not included in the totals.')+'</small>':'')+
        (r.note?'<p>'+esc(r.note)+'</p>':'')+
        '<div class="hp20-actions"><button type="button" data-at16-action="edit" data-at16-date="'+esc(date)+'">'+text('সংশোধন','Edit')+'</button><button type="button" data-at16-action="skip" data-at16-date="'+esc(date)+'">'+text('আনডু','Undo')+'</button></div></article>';
     }).join('')+ignored.map(date=>'<article class="hp20-card"><strong>'+esc(dateText(c,date))+'</strong><p>'+(live.has(date)?text('ম্যানুয়াল হাজিরা আছে','Manual attendance exists'):text('অটো সেভ থেকে বাদ','Excluded from automatic saving'))+'</p><button type="button" data-at16-action="edit" data-at16-date="'+esc(date)+'">'+text('সংশোধন','Edit')+'</button></article>').join('')+'</div>':
      '<p class="hp20-note">'+text('এখনো এই মাসে অটো হাজিরা নেই।','No automatic attendance for this month yet.')+'</p>')+'</section>';
-   bind(container,c);
+   bind(container,c);bindInsights(container,c);
  }
+ function money20(c,n,code){
+   if(code==='KWD')return new Intl.NumberFormat(c.t('bn-BD','en-GB'),{maximumFractionDigits:3}).format(n)+' '+code;
+   return c.money(n,code);
+ }
+ function moneyRows(c,wages){return wages.length?wages.map(x=>money20(c,x.amount,x.currency)).join(' · '):c.money(0,'SAR');}
+ function ledgerText(c,b,key){
+   const all=(b.ledgers||[b.ledger]).filter(x=>x.currency===b.ledger.currency||x.income||x.expenses);
+   return all.map(x=>money20(c,x[key],x.currency)).join(' · ');
+ }
+ function withDraftPay(current,p,w){
+   const estimate=round(p.regularPay+p.overtimePay);
+   const same=(current.ledgers||[]).find(x=>x.currency===p.currency);
+   const rateDigits=p.currency==='KWD'?1000:100;
+   const after=w?(Math.round(estimate*rateDigits)-Math.round((same?.expenses??0)*rateDigits))/rateDigits:null;
+   return {...current,regularHours:p.regularHours,overtimeHours:p.overtimeHours,wages:w?[{currency:p.currency,amount:estimate}]:[],
+    afterExpenses:w&&current.ledger.currency===p.currency&&current.ledgers.every(x=>x.currency===p.currency||x.expenses===0)?after:null,
+    afterExpensesCurrency:p.currency,afterExpensesByCurrency:w?[{currency:p.currency,amount:after}]:[]};
+ }
+ function payRows(c,b,showEstimate=true){
+   const out=[
+    [c.t('ডিউটি ঘণ্টা','Duty hours'),number(c,b.regularHours)],
+    [c.t('ওভারটাইম ঘণ্টা','Overtime hours'),number(c,b.overtimeHours)],
+    [c.t('কাজের হিসাব (আনুমানিক)','Estimated earned pay'),moneyRows(c,b.wages)],
+    [c.t('খাতায় লেখা আয়','Income recorded in ledger'),ledgerText(c,b,'income')],
+    [c.t('খাতায় লেখা খরচ','Expenses recorded in ledger'),ledgerText(c,b,'expenses')],
+    [c.t('খাতার নিট (আয় − খরচ)','Ledger net (income − expenses)'),ledgerText(c,b,'net')]
+   ];
+   if(showEstimate&&b.afterExpensesByCurrency?.length)out.push([c.t('বেতন − একই মুদ্রার খরচ (অনুমান)','Estimated pay − expenses in the same currency'),moneyRows(c,b.afterExpensesByCurrency)]);
+   return out;
+ }
+ function rateNote(c,p){
+   if(!Number.isFinite(p.rate)||!Number.isFinite(p.otRate))return '';
+   return c.t('ডিউটি রেট: ','Duty rate: ')+money20(c,p.rate,p.currency)+c.t('/ঘণ্টা','/hr')+
+     ' · '+c.t('ওভারটাইম রেট: ','Overtime rate: ')+money20(c,p.otRate,p.currency)+c.t('/ঘণ্টা','/hr')+'। ';
+ }
+ function previewMarkup(c,b,append=''){
+   return '<div class="hp20-at20-metrics hp20-at20-day-metrics">'+payRows(c,b).map(([k,v])=>'<div><small>'+c.esc(k)+'</small><strong>'+c.esc(v)+'</strong></div>').join('')+'</div>'+
+    (append?'<p class="hp20-note">'+c.esc(append)+'</p>':'');
+ }
+ function bindInsights(container,c){
+   const config=container.querySelector('[data-at16="config"]'), day=container.querySelector('[data-at16="day"]'),
+    result=container.querySelector('[data-at20-routine]'), preview=container.querySelector('[data-at20-day-preview]');
+   const refreshRoutine=()=>{
+     const h=safeNumber(config.elements.hours.value,.01,24),r=safeNumber(config.elements.rate.value,.01,50000);
+     result.textContent=h!==null&&r!==null?
+       c.t('প্রতি কর্মদিবস: ','Per workday: ')+number(c,h)+' × '+c.money(r,'SAR')+' = '+c.money(earnings(h,r),'SAR')+' · '+c.t('ওভারটাইম ছাড়া','before overtime'):
+       c.t('ডিউটি ঘণ্টা ও ঘণ্টাপ্রতি রেট দিলে দৈনিক হিসাব দেখাবে।','Enter duty hours and the hourly rate to calculate daily pay.');
+   };
+   const refreshDay=()=>{
+     const d=day.elements.date.value;
+     if(!validDate(d)||d>moment(readSettings().zone).date){preview.innerHTML='';return;}
+     const current=snapshot(d), manual=manualDates(manualRows()).has(d);
+     const row=cleanRow(d,{status:day.elements.status.value,hours:day.elements.hours.value,rate:day.elements.rate.value,
+       overtime:day.elements.overtime.value||0,otRate:day.elements.otRate.value,source:'manual'});
+     if(manual){preview.innerHTML=previewMarkup(c,current,c.t('পুরোনো এডিটরে সেভ করা হাজিরা আগে ধরা হয়েছে।','The saved entry in the original editor takes precedence.'));return;}
+     if(!row){preview.innerHTML=previewMarkup(c,current,c.t('ডিউটি ও ওভারটাইম মিলে সর্বোচ্চ ২৪ ঘণ্টা।','Duty plus overtime cannot exceed 24 hours.'));return;}
+     const estimate=scopedPay(row),b=withDraftPay(current,estimate,worked(row.status));
+     preview.innerHTML=previewMarkup(c,b,rateNote(c,estimate)+c.t('ফর্মের বেতন প্রিভিউ; খাতার আয়-খরচ আগেই সেভ করা। মুদ্রা আলাদা থাকে।','Pay is a form preview. Ledger income and expenses are already recorded. Currencies are kept separate.'));
+   };
+   config?.addEventListener('input',refreshRoutine);day?.addEventListener('input',refreshDay);
+   if(config&&result)refreshRoutine();if(day&&preview)refreshDay();
+   day?.elements.date.addEventListener('change',()=>{
+     if(!validDate(day.elements.date.value))return;
+     editDay=day.elements.date.value;
+     draw(container,c);
+     container.querySelector('[data-at16="day"] [name="date"]')?.focus({preventScroll:true});
+   });
+   for(const btn of container.querySelectorAll('[data-at20-print]'))btn.addEventListener('click',()=>{
+     const period=btn.closest('[data-at16="day"]')&&day?day.elements.date.value:btn.dataset.at20Print;
+     printAttendance(c,period);
+   });
+ }
+ function printAttendance(c,period){
+   const b=validDate(period)||validMonth(period)?snapshot(period):null;
+   if(!b)return;
+   window.HisabPrint19?.open?.({kind:'attendance',title:c.t('হাজিরার হিসাব','Attendance report'),context:b.period,
+     sections:[{title:c.t('সেভ করা হিসাব (ওয়ালেট আলাদা)','Saved figures (wallet separate)'),columns:[c.t('বিবরণ','Item'),c.t('পরিমাণ','Amount')],
+       rows:[[c.t('কর্মদিবস','Workdays'),number(c,b.days)],...payRows(c,b)]}]});
+ }
+ function attachLegacyPreview(){
+   const form=document.querySelector('#modal-root #entity-form[data-kind="attendance"]');
+   if(!form||form.querySelector('[data-at20-legacy]'))return;
+   const footer=form.querySelector('.form-actions')?.parentElement;
+   if(!footer)return;
+   const c={t:hub.t,esc:hub.esc,money:(x,cur)=>typeof app.money==='function'?app.money(x)+(cur?' '+cur:''):String(x)+(cur?' '+cur:'')};
+   const panel=document.createElement('section');
+   panel.className='field full hp20-at20-legacy-preview';panel.setAttribute('data-at20-legacy','');panel.setAttribute('data-hisab15','');
+   panel.innerHTML='<div class="hp20-at20-title"><h3>'+c.esc(c.t('দিনের হিসাব','Day breakdown'))+'</h3>'+
+     (typeof window.HisabPrint19?.open==='function'?'<button type="button" class="hp20-link" data-at20-print>'+c.esc(c.t('সেভ করা দিনের PDF','Saved day PDF'))+'</button>':'')+
+     '</div><div data-at20-legacy-live aria-live="polite"></div>';
+   footer.before(panel);
+   const live=panel.querySelector('[data-at20-legacy-live]');
+   const read=k=>form.elements.namedItem(k)?.value;
+   function refresh(){
+     const d=read('date');if(!validDate(d)){live.innerHTML='';return;}
+     const h=safeNumber(read('hours'),0,24),ot=safeNumber(read('overtime'),0,24),status=read('status');
+     if(h===null||ot===null||h+ot>24){
+       live.textContent=c.t('ডিউটি ও ওভারটাইম মিলিয়ে সর্বোচ্চ ২৪ ঘণ্টা।','Duty and overtime together must be at most 24 hours.');return;
+     }
+     const row={date:d,status,hours:h,overtime:ot,jobId:read('jobId')||'',wageOverride:safeNumber(read('wageOverride'),0,1e9)||0,
+       hourlySAR:safeNumber(read('hourlySAR'),.01,50000),overtimeSAR:safeNumber(read('overtimeSAR'),0,100000)};
+     const state=app.state()||{},jobs=new Map(A(state.jobs).map(j=>[j.id,j]));
+     const pay=manualPay(row,state,jobs),b=withDraftPay(snapshot(d),pay,worked(status));
+     const info=pay.hourly?c.t('ডিউটি ঘণ্টা × রেট, সঙ্গে ওভারটাইম। ','Duty hours × rate, plus overtime. '):
+       c.t('আগের দৈনিক বেতনের নিয়ম; ঘণ্টার হিসাবের জন্য SAR রেট দিন। ','Uses the existing daily-pay rule. Enter a SAR hourly rate to calculate by time. ');
+     live.innerHTML=previewMarkup(c,b,rateNote(c,pay)+info+c.t('বেতনটি এই ফর্মের প্রিভিউ; একই দিনের আয় ও খরচ খাতা থেকে।','Pay is a preview for this entry; income and expenses are the day’s saved ledger records.'));
+   }
+   form.addEventListener('input',refresh);form.addEventListener('change',refresh);
+   panel.querySelector('[data-at20-print]')?.addEventListener('click',()=>printAttendance(c,read('date')));
+   refresh();
+ }
+ const modalRoot=document.getElementById('modal-root');
+ if(modalRoot&&typeof MutationObserver==='function')new MutationObserver(attachLegacyPreview).observe(modalRoot,{childList:true});
  function bind(container,c){
    const text=(bn,en)=>c.t(bn,en);
    const notice=error=>{console.warn('Attendance 016 storage',error);c.toast(text('সেভ হয়নি। ফোনে স্টোরেজ খালি করে আবার চেষ্টা করো।','Could not save. Free up storage and try again.'));};
@@ -233,9 +418,9 @@
        if(manualDates(manualRows()).has(day)){
          c.toast(text('এই দিনে হাতে লেখা হাজিরা আছে। পুরোনো হাজিরা ক্যালেন্ডার থেকে সংশোধন করো।','This day has manual attendance. Use the original attendance calendar to edit it.'));return;
        }
-       const row=cleanRow(day,{status,hours:f.get('hours'),rate:f.get('rate'),source:'manual',note:f.get('note')});
+       const row=cleanRow(day,{status,hours:f.get('hours'),rate:f.get('rate'),source:'manual',note:f.get('note'),overtime:f.get('overtime')===''?0:f.get('overtime'),otRate:f.get('otRate')});
        if(!row){
-         c.toast(text('কাজের ঘণ্টা ও ঘণ্টাপ্রতি রেট ঠিক করে দাও।','Check the hours and hourly rate.'));return;
+         c.toast(text('ডিউটি ও ওভারটাইম যোগ করে সর্বোচ্চ ২৪ ঘণ্টা; সঠিক ঘণ্টা ও রেট দাও।','Duty plus overtime cannot exceed 24 hours. Check the hours and rates.'));return;
        }
        const ledger=readLedger();ledger.records[day]=row;ledger.suppressed[day]=true;
        hub.save(LEDGER,ledger);editDay=day;desiredSignature='';

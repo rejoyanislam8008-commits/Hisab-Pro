@@ -177,11 +177,37 @@
     const anchor=document.createElement('a');anchor.href=url;anchor.download='Hisab-Pro-'+ctx.month+'-report.html';
     document.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
+  function currentStatement(ctx,data,code){
+    const {t}=ctx, fmt=n=>new Intl.NumberFormat(locale(ctx),{style:'currency',currency:code,currencyDisplay:'code'}).format(n);
+    const month=new Intl.DateTimeFormat(locale(ctx),{month:'long',year:'numeric',timeZone:'UTC'})
+      .format(new Date(ctx.month+'-01T00:00:00Z'));
+    const overview=[
+      [t('রেকর্ড করা আয়','Recorded income'),fmt(data.income)],
+      [t('রেকর্ড করা খরচ','Recorded expenses'),fmt(data.expense)],
+      [t('আয় বিয়োগ খরচ','Income less expenses'),fmt(data.net)],
+      [t('আনুমানিক বেতন','Estimated salary'),fmt(data.salary)],
+      [t('সঞ্চয়ে জমা','Savings deposits'),fmt(data.savingIn)],
+      [t('সঞ্চয় থেকে তোলা','Savings withdrawals'),fmt(data.savingOut)],
+      [t('লেনদেন সংখ্যা','Transaction count'),new Intl.NumberFormat(locale(ctx)).format(data.entries)],
+      [t('কাজের ঘণ্টা','Hours worked'),new Intl.NumberFormat(locale(ctx)).format(data.hours)]
+    ];
+    const expenses=data.cat.map(([name,value])=>[name||t('অন্যান্য','Other'),fmt(value)]);
+    if(data.remaining>0)expenses.push([t('অন্যান্য খাতের মোট','Other categories combined'),fmt(data.remaining)]);
+    const sections=[{title:t('সারাংশ','Summary'),columns:[t('খাত','Item'),t('পরিমাণ','Value')],rows:overview}];
+    if(expenses.length)sections.push({title:t('খরচের খাত','Expense categories'),columns:[t('ক্যাটাগরি','Category'),t('মোট','Total')],rows:expenses});
+    return {kind:'report',title:t('মাসিক আর্থিক রিপোর্ট','Monthly finance report'),context:[month+' · '+code,
+      t('আনুমানিক বেতন রেকর্ড করা আয়ের মধ্যে দ্বিতীয়বার যোগ হয়নি।','Estimated pay is not added again to recorded income.')],sections};
+  }
   function mountReport(container,ctx){
     const {t}=ctx, st=ctx.api.state();
-    const prepared=makeReport(ctx,monthReport(st,ctx.month,ctx.api.totals(ctx.month)),scopeCurrency(st));
-    container.innerHTML='<div class="hp20-card"><div class="hp20-actions"><button type="button" data-hp20-print-report>'+t('প্রিন্ট / PDF সেভ','Print / save as PDF')+'</button></div><p class="hp20-note">'+t('প্রিন্ট উইন্ডোতে “Save as PDF” বেছে নিয়ে সেভ ও শেয়ার করুন।','In the print window, choose “Save as PDF” to save and share it.')+'</p></div><article class="hp20-card hp20-report-preview">'+prepared.contents+'</article>';
+    const data=monthReport(st,ctx.month,ctx.api.totals(ctx.month)), code=scopeCurrency(st);
+    const prepared=makeReport(ctx,data,code);
+    container.innerHTML='<div class="hp20-card"><div class="hp20-actions"><button type="button" data-hp20-print-report>'+t('প্রিন্ট / PDF','Print / PDF')+'</button></div><p class="hp20-note">'+t('আগে রিপোর্ট দেখে নাও; তারপর প্রিন্ট, PDF সেভ বা শেয়ার বেছে নাও।','Review the statement, then choose print, save PDF, or share.')+'</p></div><article class="hp20-card hp20-report-preview">'+prepared.contents+'</article>';
     container.querySelector('[data-hp20-print-report]').addEventListener('click',()=>{
+      if(typeof window.HisabPrint19?.open==='function'){
+        window.HisabPrint19.open(currentStatement(ctx,data,code));return;
+      }
+      // Legacy fallback when this release's view preview has not loaded.
       try {
         if(typeof window.HisabPrivacy15?.printReport==='function'){
           window.HisabPrivacy15.printReport(prepared.page);

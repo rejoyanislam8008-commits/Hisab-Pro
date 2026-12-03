@@ -1,9 +1,9 @@
-/* Hisab Pro v2.2.1 · Update 019: settings release notes, independent of financial data. */
+/* Hisab Pro v2.3 · Update 020: settings release notes, independent of financial data. */
 (() => {
   'use strict';
   const api=window.HisabProAPI, hook=window.HisabProV17;
   if(!api||!hook)return;
-  const NEW='v2.2.1', PREVIOUS='v2.2';
+  const NEW='v2.3.1';
   const t=(bn,en)=>window.HisabLanguage14?.t?.(bn,en)??(document.documentElement.lang==='en'?en:bn);
   const canonical=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();
   const labels=(...strings)=>new Set(strings.map(canonical));
@@ -15,6 +15,14 @@
     return copy.startsWith('hisab pro v1.1 · github pages pwa · ')||
       copy==='hisab pro · github pages pwa · view and enter records offline.';
   };
+  const update020=[
+    ['Android PDF শেয়ার','Android PDF sharing','সাইন করা Android APK তৈরির সময় PDF শেয়ার ধাপে যে ত্রুটি ছিল, ঠিক করা হয়েছে।','Fixed the Android APK build error in the PDF sharing step.'],
+    ['হাজিরা ও দৈনিক হিসাব','Attendance and daily figures','কাজের ঘণ্টা, রেট, ওভারটাইম ও খরচ আলাদা করে দেখুন।','See hours, hourly rate, overtime and actual expenses separately.'],
+    ['মেস ইনভয়েস','Mess invoices','সদস্যভিত্তিক ইনভয়েস রাখুন এবং PDF প্রিভিউ থেকে শেয়ার করুন।','Keep member invoices and share a PDF from its preview.'],
+    ['মাল্টি ওয়ালেট','Multi-wallet','মুদ্রা অনুযায়ী ব্যালেন্স আলাদা এবং ট্রান্সফারের দুই পাশ পরিষ্কার।','Separate currency balances and see both sides of a transfer.'],
+    ['নিজের ড্যাশবোর্ড','Your dashboard','পুরোনো টুল তালিকা সরানো হয়েছে। টুল থেকে নিজের কার্ড দেখান বা পিন করুন।','The old tools block is gone. Show or pin your own cards from their screens.'],
+    ['প্রিন্ট ও অ্যালার্ম','Printing and alarms','রঙিন A4 রিপোর্ট, Android PDF শেয়ার এবং ছোট লাল অ্যালার্ম কাউন্টডাউন।','Color A4 statements, Android PDF sharing, and a compact red countdown.'],
+  ];
   const update019=[
     ['ব্যক্তিগত অ্যালার্ম','Personal alarms','পরের অ্যালার্মের জন্য ছোট লাল কাউন্টডাউন ও বোঝার মতো নোটিফিকেশন অবস্থা।','A compact red countdown for the next alarm and clearer notification status.'],
     ['প্রিন্ট প্রিভিউ','Print preview','গুরুত্বপূর্ণ হিসাবের স্ক্রিন থেকে প্রিন্টের আগে দেখে নিন।','Preview selected financial screens before printing.'],
@@ -52,10 +60,10 @@
     const caption=el('span','hp24-notes-kicker',t('আপডেট তথ্য','Release notes'));
     const title=el('h2','hp24-notes-title','Hisab Pro '+NEW);title.id='hp24-notes-title';
     titles.append(caption,title);
-    const badge=el('span','hp24-notes-badge',t('বর্তমান · 019','Current · 019'));
+    const badge=el('span','hp24-notes-badge',t('বর্তমান · 021','Current · 021'));
     header.append(titles,badge);
     const content=el('div','hp24-notes-current');
-    content.append(el('h3','',t('Update 019-এ যা বদলেছে','What changed in Update 019')),list(update019));
+    content.append(el('h3','',t('Update 020-এ যা বদলেছে','What changed in Update 020')),list(update020));
     root.append(header,content);
     return root;
   }
@@ -94,9 +102,11 @@
     details.addEventListener('toggle',()=>{if(details.isConnected)historyOpen=details.open;});
     details.append(el('summary','',t('আগের আপডেটগুলো','Earlier releases')));
     const body=el('div','hp24-notes-history-body');
-    const previous=el('article','hp24-notes-previous');
-    previous.append(el('h3','','Update 018 · Hisab Pro '+PREVIOUS),list(update018));
-    body.append(previous);
+    for(const [caption,items] of [['Update 019 · Hisab Pro v2.2.1',update019],['Update 018 · Hisab Pro v2.2',update018]]){
+      const previous=el('article','hp24-notes-previous');
+      previous.append(el('h3','',caption),list(items));
+      body.append(previous);
+    }
     if(legacy.length){
       const legacyBlock=el('div','hp24-notes-archive');
       legacyBlock.append(el('h3','',t('পুরোনো সংস্করণের নোট','Legacy version notes')));

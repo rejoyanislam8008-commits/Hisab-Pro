@@ -1,4 +1,4 @@
-/* 019 · Review current visible data before printing; never read finance storage. */
+/* 020 · Premium A4 current-view reports and explicitly shared Android PDF files. */
 (() => {
 'use strict';
 const t=(bn,en)=>window.HisabLanguage14?.t?.(bn,en)??(document.documentElement.lang==='en'?en:bn);
@@ -8,6 +8,7 @@ const clean=(x,max=360)=>typeof x==='string'?x.replace(/[\u0000-\u0008\u000B\u00
 const HIDE='[hidden],[aria-hidden="true"],[inert],.sr-only,.visually-hidden,.hp24-dialog,[data-print-exclude]';
 const SKIP='script,style,template,canvas,svg,form,input,textarea,select,button,a,nav,.record-actions,.hp20-actions,[role="button"]';
 const MAX_ROWS=500, MAX_TEXT=120000, MAX_COLS=10;
+const KINDS=new Set(['general','income','expense','attendance','invoice','rent','report']);
 const SUMMARY=['সারাংশ','Summary'], DETAILS=['বিবরণ','Details'], LABEL=['খাত','Item'], AMOUNT=['পরিমাণ','Amount'];
 const translated=a=>Array.isArray(a)?t(...a):String(a||'');
 const outSection=(title,columns,rows)=>({title:translated(title),columns:columns.map(translated),rows});
@@ -19,6 +20,7 @@ function normalize(input){
   const title=clean(input.title,140);
   if(!title||input.sections.length>50)throw Error('large');
   const context=(Array.isArray(input.context)?input.context:[input.context]).map(x=>clean(x,180)).filter(Boolean).slice(0,6);
+  const kind=KINDS.has(input.kind)?input.kind:'general';
   const sections=[];let count=0, chars=title.length+context.join('').length;
   for(const segment of input.sections){
     if(!segment||typeof segment!=='object'||!Array.isArray(segment.rows))continue;
@@ -26,10 +28,11 @@ function normalize(input){
     const columns=Array.isArray(segment.columns)?segment.columns.map(x=>clean(x,80)):null;
     if(columns&&columns.length>MAX_COLS)throw Error('large');
     if(segment.rows.length>MAX_ROWS-count)throw Error('large');
-    const rows=[];
+    const rows=[];let width=columns?.length||0;
     for(const row of segment.rows){
       if(!Array.isArray(row)||row.length===0)continue;
-      if(row.length>MAX_COLS||columns?.length&&columns.length!==row.length)throw Error('invalid');
+      if(!width)width=row.length;
+      if(row.length>MAX_COLS||width!==row.length)throw Error('invalid');
       const cells=row.map(s=>clean(s));
       if(!cells.some(Boolean))continue;
       chars+=cells.join('').length;
@@ -39,7 +42,7 @@ function normalize(input){
     if(rows.length){sections.push({title:header,columns:columns||[],rows});}
   }
   if(!sections.length)throw Error('empty');
-  return {title,context,sections};
+  return {title,context,kind,sections};
 }
 function displayReader(){
   const visibility=new WeakMap();
@@ -71,6 +74,7 @@ function displayReader(){
 
 function buildCapture(view,scope,r,ui) {
   const {text,many,one,get,selectText,visible}=r,sections=[],context=[];
+  let kind=view==='attendance'?'attendance':view==='budget'?'expense':view==='reports'?'report':'general';
   function add(title,columns,rows){
     const data=rows.filter(row=>row.some(Boolean));
     if(data.length)sections.push(outSection(title,columns,data));
@@ -110,6 +114,7 @@ function buildCapture(view,scope,r,ui) {
   }else if(view==='ledger'){
     const select=one(scope,'.filters [data-filter].active,.filters [data-filter].is-active,.filters [data-filter][aria-pressed="true"]');
     const active=text(select), filter=active?select.dataset.filter:ui?.filter;
+    if(filter==='income'||filter==='expense')kind=filter;
     if(active)context.push(t('ফিল্টার: ','Filter: ')+active);
     const q=one(scope,'#ledger-search');
     if(visible(q)&&q.value?.trim())context.push(t('খোঁজ ফিল্টার চালু','Search filter active'));
@@ -152,9 +157,18 @@ function buildCapture(view,scope,r,ui) {
     add(SUMMARY,[LABEL,AMOUNT],map(scope,'.summary-pills > .summary-pill',['.label','.value']));
     ledger('.activity-list .activity-row');
   }else if(view==='wallets'){
-    add(SUMMARY,[LABEL,AMOUNT],map(scope,'.v12-hero',[':scope > span',':scope > strong']));
-    add(['ওয়ালেটের ব্যালেন্স','Wallet balances'],[LABEL,AMOUNT],map(scope,'.v12-wallet-grid .v12-wallet-info',[':scope > small',':scope > strong']));
+    const codes=map(scope,'[data-wallet20-print-row="currency"]',['[data-wallet20-print-name]','[data-wallet20-print-amount]']);
+    const wallets=map(scope,'[data-wallet20-print-row="wallet"]',['[data-wallet20-print-name]','[data-wallet20-print-amount]']);
+    if(codes.length||wallets.length){
+      add(['মুদ্রা অনুযায়ী ব্যালেন্স','Balances by currency'],[LABEL,AMOUNT],codes);
+      add(['ওয়ালেটের ব্যালেন্স','Wallet balances'],[LABEL,AMOUNT],wallets);
+    }else{
+      add(SUMMARY,[LABEL,AMOUNT],map(scope,'.v12-hero',[':scope > span',':scope > strong']));
+      add(['ওয়ালেটের ব্যালেন্স','Wallet balances'],[LABEL,AMOUNT],map(scope,'.v12-wallet-grid .v12-wallet-info',[':scope > small',':scope > strong']));
+    }
   }else if(view==='business'){
+    add(['ব্যবসার মাস্টার রিপোর্ট','Business reports'],[LABEL,AMOUNT],
+      map(scope,'.hp15-report-list > div',[':scope > span',':scope > b']));
     const active=get(scope,'.hp15-business-tabs [aria-current="page"],.hp15-business-tabs .active');
     if(active)context.push(t('বিভাগ: ','Tab: ')+active);
     add(SUMMARY,[LABEL,AMOUNT],map(scope,'.hp15-kpis .hp15-kpi',[':scope > span',':scope > strong']));
@@ -182,7 +196,7 @@ function buildCapture(view,scope,r,ui) {
     add(['পাওনার তালিকা','Receivables'],[['কাস্টমার','Customer'],['ইনভয়েস ও তারিখ','Invoice and date'],AMOUNT],
       map(scope,'[data-hp20-sale-list] > article.hp20-card',[':scope > h3',':scope > p:nth-of-type(1)',':scope > p:nth-of-type(2)']));
   }
-  return {context,sections};
+  return {context,kind,sections};
 }
 
 const CORE=new Set(['home','ledger','find','attendance','reports','debts','bills','goals','budget','wallets','business']);
@@ -195,13 +209,13 @@ function current(){
   const ui=window.HisabProAPI?.ui?.(), view=feature?.dataset.hp20Feature||ui?.view||'';
   return {root,ui,view,scope:feature||root,isHub:!!feature};
 }
-function editOverlay(r){
-  return Array.from(document.querySelectorAll('[role="dialog"]:not(.hp24-dialog),dialog[open]:not(.hp24-dialog)')).some(r.visible);
+function editOverlay(r,allowed){
+  return Array.from(document.querySelectorAll('[role="dialog"]:not(.hp24-dialog),dialog[open]:not(.hp24-dialog)')).some(el=>el!==allowed&&r.visible(el));
 }
-function readablePage(){
+function readablePage(allowReadOnlyOverlay=null){
   const page=current();if(!page||PRIVATE.has(page.view))return null;
   const r=displayReader();
-  if(!r.visible(page.scope)||editOverlay(r))return null;
+  if(!r.visible(page.scope)||editOverlay(r,allowReadOnlyOverlay))return null;
   return {...page,r};
 }
 function rootTitle(page){
@@ -221,10 +235,10 @@ function sheet(doc){
       +'<table>'+(s.columns.length?'<thead><tr>'+s.columns.map(c=>'<th scope="col">'+esc(c)+'</th>').join('')+'</tr></thead>':'')
       +'<tbody>'+s.rows.map(row=>'<tr>'+row.map(cell=>'<td>'+esc(cell)+'</td>').join('')+'</tr>').join('')+'</tbody></table></section>').join('');
   const context=doc.context.length?'<ul class="hp24-context">'+doc.context.map(c=>'<li>'+esc(c)+'</li>').join('')+'</ul>':'';
-  return '<article class="hp24-sheet"><header class="hp24-sheet-head"><p>HISAB PRO</p><h1>'+esc(doc.title)+'</h1>'+context+'</header>'
+  return '<article class="hp24-sheet" data-kind="'+esc(doc.kind)+'"><header class="hp24-sheet-head"><p>HISAB PRO</p><h1>'+esc(doc.title)+'</h1></header>'+context
     +sections+'<footer>'+esc(t('এই বিবরণে প্রিন্টের জন্য দেখানো তথ্যই আছে।','This statement contains only the information shown for printing.'))+'</footer></article>';
 }
-const PAGE_CSS='@page{size:A4;margin:14mm}*,*:before,*:after{box-sizing:border-box}html,body{margin:0;color:#263529;background:#fff}body{font:11pt/1.42 system-ui,sans-serif}.hp24-sheet{max-width:190mm;margin:auto}.hp24-sheet-head{margin:0 0 5mm;border-bottom:1.5pt solid #285b40;padding-bottom:3mm;break-inside:avoid}.hp24-sheet-head p{margin:0;color:#285b40;font-size:8.5pt;font-weight:800;letter-spacing:.14em}.hp24-sheet-head h1{margin:1mm 0 0;font-size:20pt;overflow-wrap:anywhere}.hp24-context{margin:2mm 0 0;padding:0;list-style:none;color:#41564a;font-size:9.5pt}.hp24-sheet section{margin:0 0 5mm}.hp24-sheet h2{font-size:13pt;margin:0 0 2mm;break-after:avoid;page-break-after:avoid}.hp24-sheet table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;font-size:9.5pt}.hp24-sheet thead{display:table-header-group}.hp24-sheet tr{break-inside:avoid;page-break-inside:avoid}.hp24-sheet th,.hp24-sheet td{vertical-align:top;padding:1.8mm 2mm;border:0.55pt solid #afc0b6;overflow-wrap:anywhere}.hp24-sheet th{background:#ebf3ed;color:#23472f}.hp24-sheet footer{border-top:0.55pt solid #afc0b6;padding-top:2mm;color:#41564a;font-size:8.5pt}';
+const PAGE_CSS="@page{size:A4;margin:13mm 14mm}*,*:before,*:after{box-sizing:border-box}html,body{margin:0;color:#1b2b2a;background:#fff}body{font:10.75pt/1.45 system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}.hp24-sheet{--a:#285b49;--soft:#eff5f2;--ink:#142b2b;max-width:190mm;margin:auto}.hp24-sheet[data-kind=income]{--a:#125e48;--soft:#eaf5ee}.hp24-sheet[data-kind=expense]{--a:#8a4534;--soft:#f9efe8}.hp24-sheet[data-kind=attendance]{--a:#1d5475;--soft:#ecf4fa}.hp24-sheet:is([data-kind=invoice],[data-kind=rent]){--a:#7a4b1c;--soft:#f7efe0}.hp24-sheet[data-kind=report]{--a:#154b4a;--soft:#eaf4f2}.hp24-sheet-head{margin:0 0 4mm;background:#142b2b;color:#fff;padding:5mm 6mm;border-left:1.6mm solid var(--a);border-radius:2mm;break-inside:avoid}.hp24-sheet-head p{margin:0;color:#ebcb80;font-size:8pt;font-weight:850;letter-spacing:.17em}.hp24-sheet-head h1{margin:1.1mm 0 0;line-height:1.22;font-size:21pt;color:#fff;overflow-wrap:anywhere}.hp24-context{margin:0 0 5mm;padding:0;list-style:none;color:#405750;font-size:9.3pt;break-inside:avoid}.hp24-context>li{padding:1.4mm 3mm;margin:.7mm 0;border-radius:1.5mm;background:var(--soft);border-left:.8mm solid var(--a)}.hp24-sheet section{margin:0 0 5mm}.hp24-sheet h2{font-size:12.5pt;margin:0 0 2mm;break-after:avoid;page-break-after:avoid;color:var(--a)}.hp24-sheet table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;font-size:9.5pt}.hp24-sheet thead{display:table-header-group}.hp24-sheet tr{break-inside:avoid;page-break-inside:avoid}.hp24-sheet th,.hp24-sheet td{vertical-align:top;padding:1.8mm 2mm;border:.55pt solid #d7e4de;overflow-wrap:anywhere}.hp24-sheet th{background:var(--a);color:#fff}.hp24-sheet tbody tr:nth-child(even){background:var(--soft)}.hp24-sheet footer{border-top:.7pt solid #d7e4de;padding-top:2mm;color:#48615c;font-size:8.2pt}";
 function printDocument(title,content){
   return '<!doctype html><html lang="'+lang()+'"><head><meta charset="utf-8"><meta name="referrer" content="no-referrer">'
     +'<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"><meta name="viewport" content="width=device-width, initial-scale=1">'
@@ -280,12 +294,14 @@ function closeDialog(refocus=true){
   if(old.shell&&!old.inertBefore)old.shell.removeAttribute('inert');
   if(refocus&&old.focus?.isConnected)old.focus.focus({preventScroll:true});
 }
-function open(input){
-  const page=readablePage();
+function open(input, allowReadOnlyOverlay=null){
+  const page=readablePage(allowReadOnlyOverlay);
   if(!page)return false;
   let doc;
   try { doc=normalize(input); } catch(ex){alertUser(ex.message==='large'?limited():noRows());return false;}
   const content=sheet(doc), html=printDocument(doc.title,content);
+  const shareJSON=JSON.stringify({version:1,lang:lang(),...doc});
+  const canShare=typeof window.HisabPrivacy15?.shareReport==='function'&&shareJSON.length<=640000;
   if(html.length>640000){alertUser(limited());return false;}
   closeDialog(false);
   const focus=document.activeElement, shell=document.querySelector('.app-shell'), inertBefore=!!shell?.hasAttribute('inert');
@@ -294,10 +310,15 @@ function open(input){
   node.setAttribute('aria-label',t('প্রিন্টের পূর্বরূপ','Print preview'));
   node.setAttribute('aria-modal','true');
   node.setAttribute('data-hisab15','');
+  const whatsappIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 18.5 4 21l3.4-.8a8.6 8.6 0 1 0-1.9-1.7z"/><path d="M9 8.5c-.8.8-.2 2.9 1.4 4.5 1.6 1.6 3.8 2.3 4.6 1.5l.8-.8-2.2-1.2-.7.7c-1.1-.5-1.8-1.2-2.3-2.3l.7-.7-1.2-2.2z"/></svg>';
   node.innerHTML='<div class="hp24-preview-head"><h2>'+esc(t('প্রিন্টের পূর্বরূপ','Print preview'))+'</h2>'
     +'<div class="hp24-preview-actions"><button type="button" data-hp24-close>'+esc(t('বন্ধ করুন','Close'))+'</button>'
-    +'<button type="button" data-hp24-commit>'+esc(t('প্রিন্ট / PDF সেভ','Print / save PDF'))+'</button></div></div>'
-    +'<div class="hp24-preview-scroll"><p class="hp24-preview-hint">'+esc(t('যা সেভ বা প্রিন্ট হবে, নিচে দেখে নিন।','Review the information below before printing or saving.'))+'</p>'+content+'</div>';
+    +'<button type="button" data-hp24-commit>'+esc(t('প্রিন্ট / PDF সেভ','Print / save PDF'))+'</button>'
+    +(canShare?'<button type="button" data-hp24-share="sheet">'+esc(t('PDF শেয়ার','Share PDF'))+'</button>'
+      +'<button type="button" data-hp24-share="whatsapp">'+whatsappIcon+esc(t('WhatsApp PDF','WhatsApp PDF'))+'</button>':'')+'</div></div>'
+    +'<div class="hp24-preview-scroll"><p class="hp24-preview-hint">'+esc(canShare?
+      t('যা পাঠাবে বা প্রিন্ট করবে, আগে দেখে নাও। WhatsApp-এ প্রাপক তুমি বেছে নেবে।','Review before sharing or printing. You choose the recipient in WhatsApp.'):
+      t('শেয়ারের জন্য আগে প্রিন্ট থেকে PDF সেভ করো, তারপর ফাইলটি পাঠাও।','To share, save a PDF from Print first, then attach that file.'))+'</p>'+content+'</div>';
   document.body.append(node);
   document.body.classList.add('hp24-printing');
   if(shell)shell.setAttribute('inert','');
@@ -310,6 +331,13 @@ function open(input){
   });
   const close=node.querySelector('[data-hp24-close]'), commit=node.querySelector('[data-hp24-commit]');
   close.addEventListener('click',dismiss);
+  for(const button of node.querySelectorAll('[data-hp24-share]'))button.addEventListener('click',()=>{
+    const target=button.dataset.hp24Share, latest=current();
+    if(activeDialog?.node!==node||!latest||latest.view!==page.view||PRIVATE.has(latest.view))return;
+    if((target!=='sheet'&&target!=='whatsapp')||!canShare)return;
+    try{window.HisabPrivacy15.shareReport(shareJSON,target);}
+    catch{alertUser(t('এই ডিভাইসে PDF শেয়ার খোলা যায়নি।','PDF sharing could not open on this device.'));}
+  });
   commit.addEventListener('click',()=>{
     if(activeDialog?.node!==node)return;
     const latest=current();
@@ -354,7 +382,34 @@ function attach(){
   });
 }
 
-window.HisabPrint19={open};
+// Route the legacy business PDF actions through the same review/share screen.
+function captureBusinessInvoice(detail,overlay,r){
+ const rows=[];
+ for(const line of detail.children){
+   if(line.tagName==='H3')break; // Do not include payment history or private notes.
+   if(!line.matches('.hp15-detail-line,.hp15-detail-total')||!r.visible(line))continue;
+   const label=r.get(line,':scope > span'),value=r.get(line,':scope > b,:scope > strong');
+   if(label&&value)rows.push([label,value]);
+ }
+ return {kind:'invoice',title:r.get(overlay,'h2')||t('ব্যবসার ইনভয়েস','Business invoice'),
+   context:[r.get(detail,':scope > p')],sections:rows.length?[outSection(DETAILS,[LABEL,AMOUNT],rows)]:[]};
+}
+document.addEventListener('click',event=>{
+ const button=event.target.closest?.('button[data-hp15="invoice-pdf"],button[data-hp15="export-pdf"]');
+ if(!button||current()?.view!=='business')return;
+ const isInvoice=button.dataset.hp15==='invoice-pdf';
+ const detail=isInvoice?button.closest('.hp15-detail'):null;
+ const overlay=detail?.closest('[role="dialog"]')||null;
+ if(isInvoice&&(!detail||!overlay||overlay.querySelector('form')))return;
+ const page=readablePage(overlay);
+ if(!page||!page.r.visible(button))return;
+ const doc=isInvoice?captureBusinessInvoice(detail,overlay,page.r)
+   :{title:t('ব্যবসার হিসাব রিপোর্ট','Business statement'),...buildCapture(page.view,page.scope,page.r,page.ui)};
+ if(!doc.sections.length)return;
+ if(open(doc,overlay)){event.preventDefault();event.stopImmediatePropagation();}
+},true);
+
+window.HisabPrint19={open:input=>open(input)};
 let queued=false;
 function update(){
   if(queued)return;queued=true;

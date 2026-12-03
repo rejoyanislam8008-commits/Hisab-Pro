@@ -1,0 +1,65 @@
+/* Update 020: compact, full-width work routine and day editor. */
+[data-hp20-feature="autoattendance"] #hp20-content>.hp20-at20-card{
+  width:100%;box-sizing:border-box;min-width:0;padding:10px 12px;display:grid;gap:8px
+}
+.hp20-at20-title{display:flex;gap:7px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.hp20-at20-title h3{margin:0;min-width:0;font-size:clamp(14px,4vw,17px)}
+.hp20-at20-title h3 span{color:var(--accent,#805014);margin-inline-end:3px}
+.hp20-at20-chip{padding:3px 8px;border:1px solid var(--outline,#cab89b);border-radius:999px;font-size:11px;color:var(--muted,#574634)}
+.hp20-at20-fields,.hp20-at20-metrics{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;min-width:0;width:100%;box-sizing:border-box
+}
+.hp20-at20-fields>label,.hp20-at20-fields>.field{min-width:0;overflow-wrap:anywhere;margin:0}
+.hp20-at20-fields :is(input,select){width:100%;box-sizing:border-box;min-width:0;min-height:40px}
+.hp20-at20-fields>.hp20-at20-wide{grid-column:1/-1}
+.hp20-at20-metrics>div{
+  min-width:0;display:grid;gap:2px;padding:6px 8px;border:1px solid var(--outline,#cab89b);border-radius:9px;
+  background:var(--panel,#f2e6d5);overflow-wrap:anywhere
+}
+.hp20-at20-metrics small{font-size:11px;color:var(--muted,#574634);line-height:1.35}
+.hp20-at20-metrics strong{font-size:14px;font-weight:810;font-variant-numeric:tabular-nums;color:var(--ink,#211b13)}
+.hp20-at20-result{
+  display:block;margin:0;padding:8px 10px;border:1px solid var(--outline,#cab89b);border-radius:9px;
+  background:var(--panel,#f2e6d5);font-weight:770;line-height:1.4;font-size:13px;color:var(--ink,#211b13);
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere
+}
+.hp20-at20-day-metrics{margin-bottom:5px}
+.hp20-at20-card .hp20-actions{display:flex;flex-wrap:wrap;min-width:0;gap:6px;margin:0}
+.hp20-at20-card .hp20-actions button{flex:1 1 115px;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+[data-at20-print]{min-height:40px;max-width:100%;white-space:normal}
+#modal-root .modal-box:has(#entity-form[data-kind="attendance"]){
+  box-sizing:border-box;min-width:0;max-height:min(calc(100vh - 24px),calc(100dvh - 24px));overflow-y:auto;
+  padding:10px clamp(8px,3vw,17px) calc(12px + env(safe-area-inset-bottom,0px));
+  scroll-padding-block:56px;
+}
+#entity-form[data-kind="attendance"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#entity-form[data-kind="attendance"]>.full{grid-column:1/-1;min-width:0}
+#entity-form[data-kind="attendance"]>.field{min-width:0;margin:0}
+#entity-form[data-kind="attendance"] :is(input,select,textarea){
+  width:100%;box-sizing:border-box;min-width:0;max-width:100%;min-height:40px;
+}
+#entity-form[data-kind="attendance"] textarea{height:56px;min-height:50px}
+#entity-form[data-kind="attendance"] .form-actions{
+  display:flex;flex-wrap:wrap;gap:6px;justify-content:stretch;min-width:0;margin:0;
+  background:var(--paper,#fff8ee);padding-top:5px;
+}
+#entity-form[data-kind="attendance"] .form-actions button{flex:1 1 90px;min-width:0;min-height:44px;padding:6px;white-space:normal}
+#entity-form[data-kind="attendance"] .form-actions button svg{flex:none;width:14px;height:14px}
+.hp20-at20-hours-box{padding:6px 8px;border:1px solid var(--outline,#cab89b);border-radius:9px}
+.hp20-at20-hours-box summary{display:list-item;cursor:pointer;line-height:1.3;padding:5px 0;margin-bottom:3px}
+.hp20-at20-legacy-preview{display:grid;gap:5px;min-width:0}
+.hp20-at20-legacy-preview h3,.hp20-at20-legacy-preview p{margin:0}
+@media(min-width:550px){
+  .hp20-at20-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:346px){
+  .hp20-at20-fields small,.hp20-at20-card small{font-size:11px}
+  #entity-form[data-kind="attendance"] .form-actions button{flex-basis:82px}
+}
+@media(max-width:430px){
+  html.hp18.hp17-ready #entity-form[data-kind="attendance"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html.hp18.hp17-ready #entity-form[data-kind="attendance"]>.field:not(.full){grid-column:auto!important}
+}
+html.hp18.hp17-ready #entity-form[data-kind="attendance"]>.field.full:last-child{
+  position:sticky;bottom:0;z-index:2;background:var(--paper,#fff8ee);padding:5px 0 2px;
+}

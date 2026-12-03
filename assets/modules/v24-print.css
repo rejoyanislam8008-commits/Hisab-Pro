@@ -37,3 +37,34 @@
   body.hp24-printing .hp24-dialog .hp24-sheet table{font-size:9.5pt}
   body.hp24-printing .hp24-dialog .hp24-sheet tr{break-inside:avoid;page-break-inside:avoid}
 }
+
+/* 020 · Premium A4 colors in the current-view preview, separate from app theme. */
+.hp24-dialog .hp24-sheet{--hp24-a:#285b49;--hp24-soft:#eff5f2}
+.hp24-dialog .hp24-sheet[data-kind="income"]{--hp24-a:#125e48;--hp24-soft:#eaf5ee}
+.hp24-dialog .hp24-sheet[data-kind="expense"]{--hp24-a:#8a4534;--hp24-soft:#f9efe8}
+.hp24-dialog .hp24-sheet[data-kind="attendance"]{--hp24-a:#1d5475;--hp24-soft:#ecf4fa}
+.hp24-dialog .hp24-sheet:is([data-kind="invoice"],[data-kind="rent"]){--hp24-a:#7a4b1c;--hp24-soft:#f7efe0}
+.hp24-dialog .hp24-sheet[data-kind="report"]{--hp24-a:#154b4a;--hp24-soft:#eaf4f2}
+.hp24-dialog .hp24-sheet-head{background:#142b2b;color:#fff;padding:13px 15px;border:0;border-left:5px solid var(--hp24-a);border-radius:7px}
+.hp24-dialog .hp24-sheet-head p{color:#ebcb80}
+.hp24-dialog .hp24-sheet-head h1{color:#fff}
+.hp24-dialog .hp24-context{margin:0 0 11px}
+.hp24-dialog .hp24-context li{padding:4px 7px;border-left:3px solid var(--hp24-a);border-radius:4px;background:var(--hp24-soft);margin:4px 0}
+.hp24-dialog .hp24-sheet th{background:var(--hp24-a);color:#fff}
+.hp24-dialog .hp24-sheet h2{color:var(--hp24-a)}
+.hp24-dialog .hp24-sheet tbody tr:nth-child(even){background:var(--hp24-soft)}
+.hp24-dialog .hp24-preview-actions [data-hp24-share="whatsapp"]{background:#155842;color:#fff;border-color:#155842}
+@media(max-width:480px){
+  .hp24-dialog .hp24-preview-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .hp24-dialog .hp24-preview-actions button{min-width:0;white-space:normal;overflow-wrap:anywhere;font-size:.78rem}
+}
+@media print{
+  .hp24-dialog .hp24-sheet{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+
+.hp24-dialog .hp24-preview-actions [data-hp24-share="whatsapp"]{
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;background:none;border-color:currentColor;
+ color:#176044;min-height:44px;
+}
+.hp24-dialog [data-hp24-share="whatsapp"] svg{flex:none;width:18px;height:18px}
+html.hp-dark .hp24-dialog .hp24-preview-actions [data-hp24-share="whatsapp"]{color:#a0ecc2}

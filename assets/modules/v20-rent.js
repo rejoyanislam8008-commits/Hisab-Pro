@@ -5,6 +5,14 @@
   if (!hub) return;
 
   const KEY = 'rent.v1';
+  let requestedTab='month';
+  function openTab(tab) {
+    if(!['month','members','invoices'].includes(tab))return false;
+    requestedTab=tab;
+    if(window.location?.hash==='#hisab-015-rent')hub.paint?.();
+    else hub.open?.('rent');
+    return true;
+  }
   const METHODS = ['cash', 'bank', 'mobile', 'other'];
   const digits = s => String(s ?? '').trim()
     .replace(/[০-৯]/g, c => String(c.charCodeAt(0) - 0x9e6))
@@ -126,18 +134,47 @@
   }
   const dataObject = v => v!==null && typeof v==='object' && !Array.isArray(v);
   const stringLimit = (v,n,required=false) => typeof v==='string' && v.length<=n && (!required||Boolean(v.trim()));
+  function phoneOf(raw) {
+    const text=digits(raw);
+    if(!text)return '';
+    if(!/^\+?[0-9][0-9 .()\-]*$/.test(text))return null;
+    const cleaned=(text.startsWith('+')?'+':'')+text.replace(/\D/g,'');
+    return /^\+?\d{7,15}$/.test(cleaned)?cleaned:null;
+  }
+  function duplicateResident(a,b) {
+    if(a.phone&&b.phone&&a.phone===b.phone)return true;
+    return Boolean(a.name&&b.name&&a.name.toLowerCase()===b.name.toLowerCase()&&a.room.toLowerCase()===b.room.toLowerCase());
+  }
+  const invoiceTotals = (o) => ['charge','paid','outstanding','credit'].every(key=>Number.isSafeInteger(o[key])&&o[key]>=0&&o[key]<=300000000000)
+    && o.outstanding===Math.max(0,o.charge-o.paid)&&o.credit===Math.max(0,o.paid-o.charge);
+  function createInvoice(s, month, residentId, date, invoiceId) {
+    if(!monthValid(month)||!dateValid(date)||!allowedId(residentId)||!allowedId(invoiceId))return {error:'invalid'};
+    const record=lookup(getMonth(s,month),residentId);
+    if(!record||!s.residents.some(p=>p.id===residentId))return {error:'missing'};
+    const math=total(record), history=s.invoices||[];
+    const entry={id:invoiceId,code:'MESS-'+month.replace('-','')+'-'+invoiceId.slice(-12).toUpperCase(),
+      residentId,month,issuedOn:date,name:record.name,room:record.room,...math};
+    const same=history.find(x=>x.residentId===residentId&&x.month===month&&x.name===entry.name&&x.room===entry.room
+      &&x.charge===entry.charge&&x.paid===entry.paid);
+    if(same)return {invoice:same,existing:true};
+    if(history.length>=600)return {error:'limit'};
+    if(history.some(x=>x.id===invoiceId||x.code===entry.code))return {error:'identity'};
+    s.invoices=[...history,entry];
+    return {invoice:entry,existing:false};
+  }
   function validate(s) {
     if(!dataObject(s)||s.v!==1||!Array.isArray(s.residents)||s.residents.length>250||!dataObject(s.ledger))return false;
     const residentIds=new Set();
     for(const r of s.residents){
-      if(!dataObject(r)||!allowedId(r.id)||residentIds.has(r.id)||!stringLimit(r.name,60,true)||
+      if(!dataObject(r)||!allowedId(r.id)||residentIds.has(r.id)||!stringLimit(r.name,60)||(!r.name.trim()&&!r.phone)||
+         (r.phone!==undefined&&(typeof r.phone!=='string'||phoneOf(r.phone)!==r.phone))||
          !stringLimit(r.room,30)||!isMoney(r.defaultRent)||typeof r.archived!=='boolean')return false;
       residentIds.add(r.id);
     }
     for(const [month,map] of Object.entries(s.ledger)){
       if(!monthValid(month)||!dataObject(map))return false;
       for(const [id,c] of Object.entries(map)){
-        if(!allowedId(id)||!residentIds.has(id)||!dataObject(c)||!stringLimit(c.name,60,true)||!stringLimit(c.room,30)||
+        if(!allowedId(id)||!residentIds.has(id)||!dataObject(c)||!stringLimit(c.name,60)||!stringLimit(c.room,30)||
            !isMoney(c.rent)||!isMoney(c.extra)||!stringLimit(c.memo,100)||!Array.isArray(c.payments)||c.payments.length>300)return false;
         const ids=new Set();
         for(const p of c.payments){
@@ -145,6 +182,16 @@
              !dateValid(p.date)||!METHODS.includes(p.method)||!stringLimit(p.note,100))return false;
           ids.add(p.id);
         }
+      }
+    }
+    if(s.invoices!==undefined){
+      if(!Array.isArray(s.invoices)||s.invoices.length>600)return false;
+      const keys=new Set(), codes=new Set();
+      for(const v of s.invoices){
+        if(!dataObject(v)||!allowedId(v.id)||keys.has(v.id)||!residentIds.has(v.residentId)||!monthValid(v.month)||
+           !dateValid(v.issuedOn)||!stringLimit(v.name,60)||!stringLimit(v.room,30)||!invoiceTotals(v)||
+           typeof v.code!=='string'||v.code!=='MESS-'+v.month.replace('-','')+'-'+v.id.slice(-12).toUpperCase()||codes.has(v.code))return false;
+        keys.add(v.id);codes.add(v.code);
       }
     }
     return true;
@@ -161,9 +208,16 @@
     const now = () => ctx.today();
     const moneyText = h => String(ctx.money(h/100,'SAR'));
     const cash = h => esc(moneyText(h));
+    const displayName=(name,id)=>name?.trim()||t('সদস্য','Resident')+' #'+id.slice(-8).toUpperCase();
+    const dateTitle=date=>{
+      try{return new Intl.DateTimeFormat(t('bn-BD','en-GB'),{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(date+'T12:00:00Z'));}
+      catch{return date;}
+    };
     const openHistory = new Set();
     let month = monthValid(ctx.month || '') ? ctx.month : now().slice(0,7);
-    let editor = null, splitDraft = null, feedback = '', showCopy = false, showEditPeople = false, revealPayment = '', search = '';
+    let editor = null, splitDraft = null, feedback = '', showCopy = false, activeTab = requestedTab, revealPayment = '', search = '';
+    requestedTab='month';
+    const invoicePanels=new Set();
     const read = () => {
       const x = ctx.db(KEY, null);
       return x===null?blank():validate(x)?x:null;
@@ -225,7 +279,7 @@
       }
     }
     function previewHTML(plan) {
-      const lines=(plan.rows||[]).map(row=>'<li><span>'+esc(row.name)+(row.room?' <small>'+esc(row.room)+'</small>':'')
+      const lines=(plan.rows||[]).map(row=>'<li><span>'+esc(displayName(row.name,row.id))+(row.room?' <small>'+esc(row.room)+'</small>':'')
         +'</span><strong>'+(row.amount===null?'—':cash(row.amount))+'</strong></li>').join('');
       const math=plan.rows?'<div class="hp20-rent-split-totals"><span>'+tr('মোট ভাড়া','Total rent')+' <strong>'+cash(plan.target)
         +'</strong></span><span>'+tr('ভাগ হয়েছে','Allocated')+' <strong>'+cash(plan.allocated)+'</strong></span></div>':'';
@@ -246,14 +300,14 @@
         +'<p class="hp20-note">'+esc(selected.length)+' '+tr('জন বাছাই করা হয়েছে','selected')+'</p>'
         +'<div class="hp20-rent-split-people">'+eligible.map(p=>'<label class="hp20-rent-split-person"><input id="hp20-rent-split-person-'+esc(p.id)
           +'" type="checkbox" data-rent-split-member value="'+esc(p.id)+'"'+(draft.selected.has(p.id)?' checked':'')+'>'
-          +'<span><strong>'+esc(p.name)+'</strong>'+(p.room?'<small> · '+esc(p.room)+'</small>':'')
+          +'<span><strong>'+esc(displayName(p.name,p.id))+'</strong>'+(p.room?'<small> · '+esc(p.room)+'</small>':'')
           +(lookup(records,p.id)?'<small> · '+tr('ভাড়া বসানো আছে','Rent already set')+'</small>':'')+'</span></label>').join('')+'</div></fieldset>'
         +'<fieldset><legend>'+tr('২. মোট ভাড়া ও ভাগের পদ্ধতি','2. Rent total and split method')+'</legend>'
         +'<div class="hp20-rent-split-modes">'+Object.entries(labels).map(([mode,label])=>'<label><input type="radio" name="rent-split-mode" id="hp20-rent-split-'
           +mode+'" value="'+mode+'" data-rent-split-mode'+(mode===draft.mode?' checked':'')+'> '+tr(...label)+'</label>').join('')+'</div>'
         +(draft.mode!=='default'?field(tr('ভাগ করার মোট ভাড়া (SAR)','Total rent to split (SAR)'),'split-total',draft.amount,'text','data-rent-split-total inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0.00"'): 
         '<p class="hp20-note">'+tr('বাছাই করা সদস্যদের সেভ করা সাধারণ ভাড়া বসবে।','The selected residents’ saved default rent will be used.')+'</p>')
-        +(draft.mode==='custom'?'<div class="hp20-grid hp20-rent-split-amounts">'+selected.map(p=>field(esc(p.name), 'custom-'+p.id,lookup(draft.custom,p.id)||'','text',
+        +(draft.mode==='custom'?'<div class="hp20-grid hp20-rent-split-amounts">'+selected.map(p=>field(esc(displayName(p.name,p.id)), 'custom-'+p.id,lookup(draft.custom,p.id)||'','text',
           'data-rent-split-custom="'+esc(p.id)+'" inputmode="decimal" autocomplete="off" maxlength="12" placeholder="0.00"')).join('')+'</div>':'')
         +'</fieldset><section data-rent-preview>'+previewHTML(readPlan(s))+'</section></div>';
     }
@@ -276,17 +330,19 @@
       let fields='', title='';
       if (kind==='person') {
         title=id ? tr('সদস্য সম্পাদনা','Edit resident') : tr('সদস্য যোগ করুন','Add resident');
-        fields=field(tr('নাম','Name'),'name',p?.name,'text','required maxlength="60" autocomplete="off"')
+        fields=field(tr('নাম (ঐচ্ছিক)','Name (optional)'),'name',p?.name,'text','maxlength="60" autocomplete="off"')
+          +field(tr('ফোন নম্বর (ঐচ্ছিক)','Phone number (optional)'),'phone',p?.phone,'tel','maxlength="30" autocomplete="off" placeholder="+966..."')
+          +'<p class="hp20-note">'+tr('নাম বা ফোনের অন্তত একটি দিন। ফোন নম্বর শেয়ার করা ইনভয়েসে যাবে না।','Enter at least a name or phone. The phone number is not included in shared invoices.')+'</p>'
           +field(tr('রুম নম্বর / নাম (ঐচ্ছিক)','Room number or name (optional)'),'room',p?.room,'text','maxlength="30" autocomplete="off"')
           +amountInput('সাধারণ মাসিক ভাড়া (SAR)','Default monthly rent (SAR)','rent',p ? (p.defaultRent/100).toFixed(2) : '');
       } else if (kind==='charge' && p) {
-        title=tr('মাসের ভাড়া ও খরচ','Monthly rent & charges')+' · '+esc(record?.name||p.name);
+        title=tr('মাসের ভাড়া ও খরচ','Monthly rent & charges')+' · '+esc(displayName(record?.name??p.name,p.id));
         fields=amountInput('এই মাসের ভাড়া (SAR)','Rent this month (SAR)','rent',((record?.rent??p.defaultRent)/100).toFixed(2),true)
           +amountInput('বিদ্যুৎ / পানি / অন্য ভাগ (SAR)','Utilities / other share (SAR)','extra',record?.extra?(record.extra/100).toFixed(2):'')
           +field(tr('চার্জের নোট (ঐচ্ছিক)','Charge note (optional)'),'memo',record?.memo,'text','maxlength="100" autocomplete="off"');
       } else if (kind==='payment' && p && record) {
         const old=record.payments.find(q=>q.id===pid);
-        title=(old?tr('পেমেন্ট সম্পাদনা','Edit payment'):tr('পেমেন্ট লিখুন','Record payment'))+' · '+esc(record.name||p.name);
+        title=(old?tr('পেমেন্ট সম্পাদনা','Edit payment'):tr('পেমেন্ট লিখুন','Record payment'))+' · '+esc(displayName(record.name,p.id));
         fields=amountInput('কত দিয়েছেন (SAR)','Amount received (SAR)','amount',old?(old.amount/100).toFixed(2):'',true)
           +(!old&&total(record).outstanding>0?'<div class="hp20-actions">'+btn('fill-due','বাকি পুরো অঙ্ক বসান','Use full amount due',id)+'</div>':'')
           +field(tr('দেওয়ার তারিখ','Date paid'),'date',old?.date||now(),'date','required')
@@ -303,9 +359,9 @@
         +'<div class="hp20-grid hp20-rent-fields">'+fields+'</div><div class="hp20-actions">'
         +'<button type="submit" class="hp20-rent-primary"'+(kind==='bulk'?' data-rent-split-save'+(readPlan(s).ok?'':' disabled'):'')+'>'+tr('সেভ করুন','Save')+'</button>'+btn('cancel','বাতিল','Cancel')+'</div></form>';
     }
-    function card(p, record, oldDue, monthText) {
+    function card(p, record, oldDue, monthText, s) {
       const id=esc(p.id), x=total(record);
-      const name=esc(record?.name||p.name), room=esc(record?.room??p.room);
+      const name=esc(displayName(record?.name??p.name,p.id)), room=esc(record?.room??p.room);
       const label=!record?tr('চার্জ বসানো হয়নি','Not set up'):x.outstanding?tr('বাকি আছে','Outstanding'):x.credit?tr('বেশি জমা','Overpaid'):tr('মিলেছে','Settled');
       const cls=!record?'unprepared':x.outstanding?'due':x.credit?'credit':'settled';
       const list=record?.payments || [];
@@ -313,7 +369,7 @@
         +(q.note?'<p class="hp20-note">'+esc(q.note)+'</p>':'')+'</div><div class="hp20-actions">'
         +'<button type="button" data-rent-action="payment" data-id="'+id+'" data-pid="'+esc(q.id)+'">'+tr('সম্পাদনা','Edit')+'</button>'
         +'<button type="button" data-rent-action="delete-payment" data-id="'+id+'" data-pid="'+esc(q.id)+'">'+tr('মুছুন','Remove')+'</button></div></li>').join('');
-      return '<section class="hp20-card hp20-rent-person" data-rent-match="'+esc((record?.name||p.name)+' '+(record?.room??p.room))+'"><div class="hp20-rent-person-head"><div><h3>'+name+'</h3>'
+      return '<section class="hp20-card hp20-rent-person" data-rent-match="'+esc(displayName(record?.name??p.name,p.id)+' '+(record?.room??p.room))+'"><div class="hp20-rent-person-head"><div><h3>'+name+'</h3>'
         +(room?'<span class="hp20-note">'+tr('রুম','Room')+' · '+room+'</span>':'')
         +(p.archived?' <span class="hp20-note">'+tr('সাবেক সদস্য','Former resident')+'</span>':'')+'</div><span class="hp20-rent-badge '+cls+'">'+label+'</span></div>'
         + (record?'<dl class="hp20-rent-balances" aria-label="'+tr('মাসের হিসাব','Rent for')+' · '+esc(monthText)+'">'
@@ -325,17 +381,51 @@
         +(record?.memo?'<p class="hp20-note">'+esc(record.memo)+'</p>':'')
         +(oldDue?'<p class="hp20-note hp20-rent-arrears">'+tr('আগের মাসের আলাদা বাকি','Earlier months’ outstanding balance')+' · <strong>'+cash(oldDue)+'</strong></p>':'')
         +'<div class="hp20-actions hp20-rent-member-actions">'+(record?btn('payment','পেমেন্ট লিখুন','Record payment',p.id,'hp20-rent-primary'):'')+btn('charge',record?'চার্জ দেখুন / বদলান':'ভাড়া বসান',record?'Edit charges':'Set rent',p.id)+'</div>'
-        + (record&&(list.length||printReady())?'<details data-rent-history="'+id+'"'+(openHistory.has(p.id)?' open':'')+'><summary>'
+        + (record?'<details data-rent-history="'+id+'"'+(openHistory.has(p.id)?' open':'')+'><summary>'
           +(printReady()?tr('পেমেন্ট ও সদস্যের বিবরণ','Payments and resident statement'):tr('পেমেন্টের তালিকা','Payment history'))+' ('+list.length+')</summary>'
           +(list.length?'<ul class="hp20-rent-payments">'+payments+'</ul>':'<p class="hp20-note">'+tr('এই মাসের পেমেন্ট নেই।','No payments for this month.')+'</p>')
-          +(printReady()?'<div class="hp20-actions hp20-rent-statement-actions">'+btn('print-resident','এই সদস্যের প্রিন্ট / PDF','Print / PDF for this resident',p.id)+'</div>':'')
+          +'<div class="hp20-actions hp20-rent-statement-actions">'+btn('invoice-generate','ইনভয়েস তৈরি করুন','Generate invoice',p.id)
+          +(printReady()?btn('print-resident','সরাসরি প্রিন্ট / PDF','Print current statement',p.id):'')+'</div>'
+          +invoiceList(s,p.id,month)
           +'</details>':'')+'</section>';
     }
-    function peopleHTML(s) {
-      const list=s.residents.map(p=>'<li><div><strong>'+esc(p.name)+'</strong> <span class="hp20-note">'+esc(p.room)
-        +(p.archived?' · '+tr('সাবেক','Archived'):'')+'</span></div><div class="hp20-actions">'+btn('person','সম্পাদনা','Edit',p.id)
-        +btn('archive',p.archived?'আবার সক্রিয় করুন':'সাবেক সদস্য করুন',p.archived?'Reactivate':'Archive',p.id)+'</div></li>').join('');
-      return list?'<details class="hp20-card hp20-rent-manage" data-rent-people'+(showEditPeople?' open':'')+'><summary>'+tr('সদস্য পরিচালনা','Manage residents')+'</summary><ul class="hp20-rent-payments">'+list+'</ul></details>':'';
+    function invoiceList(s, memberId, selectedMonth=''){
+      const entries=(s.invoices||[]).filter(v=>v.residentId===memberId&&(!selectedMonth||v.month===selectedMonth)).slice().reverse();
+      if(!entries.length)return '';
+      const scope=(selectedMonth?'month-':'all-')+memberId;
+      return '<details class="hp20-rent-invoices" data-rent-invoices="'+esc(scope)+'"'+(invoicePanels.has(scope)?' open':'')+'><summary>'
+        +tr('ইনভয়েসের ইতিহাস','Invoice history')+' ('+entries.length+')</summary><ul class="hp20-rent-payments">'
+        +entries.map(v=>'<li><div><strong>'+esc(v.code)+'</strong> <span class="hp20-note">'+esc(localeMonth(v.month))+' · '+esc(dateTitle(v.issuedOn))
+          +'</span></div><p class="hp20-note">'+tr('বাকি','Due')+' · '+cash(v.outstanding)+'</p>'+
+          '<div class="hp20-actions hp20-rent-invoice-actions"><button type="button" data-rent-action="invoice-share" data-id="'+esc(memberId)
+          +'" data-pid="'+esc(v.id)+'">'+tr('দেখুন / শেয়ার করুন','View / share PDF')+'</button></div></li>').join('')+'</ul></details>';
+    }
+    function peopleHTML(s,msg){
+      const ordered=s.residents.slice().sort((a,b)=>Number(a.archived)-Number(b.archived));
+      return '<section class="hp20-card hp20-rent-people" data-rent-people><div class="hp20-rent-person-head"><div><h3>'
+        +tr('মেসের সদস্যরা','Mess residents')+'</h3><p class="hp20-note">'+tr('নাম, রুম ও ফোন শুধু সদস্য পরিচালনার জন্য।','Manage names, rooms and optional phone details here.')+'</p></div>'
+        +'<div class="hp20-actions">'+btn('person','সদস্য যোগ করুন','Add resident','','hp20-rent-primary')+'</div></div>'
+        +msg+editorHTML(s,getMonth(s,month))+'</section>'
+        +(ordered.length?'<div class="hp20-grid hp20-rent-list">'+ordered.map(p=>'<section class="hp20-card hp20-rent-person"><div class="hp20-rent-person-head"><div><h3>'
+          +esc(displayName(p.name,p.id))+'</h3><p class="hp20-note">'+[p.room,p.phone,p.archived?t('সাবেক','Archived'):''].filter(Boolean).map(esc).join(' · ')+'</p></div></div>'
+          +'<div class="hp20-actions hp20-rent-member-actions">'+btn('person','তথ্য বদলান','Edit details',p.id)+btn('archive',p.archived?'আবার সক্রিয় করুন':'সাবেক সদস্য করুন',p.archived?'Reactivate':'Archive',p.id)+'</div>'
+          +invoiceList(s,p.id)+'</section>').join('')+'</div>':'');
+    }
+    function historyHTML(s){
+      const people=s.residents.filter(p=>(s.invoices||[]).some(i=>i.residentId===p.id));
+      return '<section class="hp20-card"><h3>'+tr('সেভ করা ইনভয়েস','Saved invoices')+'</h3>'
+        +'<p class="hp20-note">'+tr('ইনভয়েসের তথ্য ইস্যুর সময়ের। নতুন অঙ্কের জন্য মাসের হিসাব থেকে নতুন ইনভয়েস করুন।','Invoices keep the amounts as issued. Create a new invoice from the monthly ledger when the figures change.')+'</p>'
+        +'<div class="hp20-actions">'+btn('tab-month','মাসের হিসাবে যান','Go to monthly ledger')+'</div></section>'
+        +(people.length?'<div class="hp20-grid hp20-rent-list">'+people.map(p=>'<section class="hp20-card hp20-rent-person"><h3>'
+          +esc(displayName(p.name,p.id))+'</h3>'+invoiceList(s,p.id)+'</section>').join('')+'</div>'
+          :'<p class="hp20-note">'+tr('এখনও কোনো ইনভয়েস তৈরি হয়নি।','No invoices have been generated yet.')+'</p>');
+    }
+    function invoiceFor(v) {
+      const labels=[t('নাম','Resident'),t('রুম','Room'),t('মোট ধার্য','Charged'),t('পরিশোধ','Paid'),t('বাকি','Due'),t('বেশি জমা','Overpaid')];
+      return {kind:'invoice',accent:'rent',title:t('মেসের ভাড়ার ইনভয়েস','Shared rent invoice'),
+        context:[v.code,localeMonth(v.month),t('ইস্যুর তারিখ','Issued')+' · '+dateTitle(v.issuedOn),'SAR'],
+        sections:[{title:t('সদস্যের হিসাব','Resident totals'),columns:[t('বিবরণ','Item'),t('পরিমাণ / তথ্য','Amount / details')],
+          rows:[[labels[0],displayName(v.name,v.residentId)],[labels[1],v.room||'—'],...['charge','paid','outstanding','credit'].map((k,i)=>[labels[i+2],moneyText(v[k])])]}]};
     }
     function statementFor(view, s, residentId='') {
       const records=getMonth(s,view);
@@ -352,7 +442,7 @@
           {title:residentId?t('সদস্যের মোট','Resident’s totals'):t('মাসিক মোট','Month totals'),columns:[t('বিবরণ','Item'),t('পরিমাণ','Amount')],
             rows:labels.map((l,i)=>[l,values(amount)[i]])},
           {title:residentId?t('সদস্যের বিবরণ','Resident details'):t('সদস্যদের হিসাব','Resident totals'),columns:[t('নাম','Resident'),t('রুম','Room'),...labels],
-            rows:entries.map(([,c])=>[c.name,c.room||'—',...values(total(c))])}
+            rows:entries.map(([id,c])=>[displayName(c.name,id),c.room||'—',...values(total(c))])}
         ]
       };
     }
@@ -371,20 +461,35 @@
         else openHistory.delete(details.dataset.rentHistory);
       }
       if(revealPayment){openHistory.add(revealPayment);revealPayment='';}
-      const peoplePanel=container.querySelector('[data-rent-people]');
-      if (peoplePanel) showEditPeople=peoplePanel.open;
+      for(const panel of container.querySelectorAll('details[data-rent-invoices]')){
+        if(panel.open)invoicePanels.add(panel.dataset.rentInvoices);else invoicePanels.delete(panel.dataset.rentInvoices);
+      }
       const s=read();
       if(!s){container.innerHTML='<p class="hp20-note" role="alert">'+tr('মেসের ডেটা পড়া যায়নি; কোনো হিসাব বদলানো হয়নি।','Could not read the shared rent data. No records were changed.')+'</p>';return;}
       const records=getMonth(s,month), all=rollup(records), monthText=localeMonth(month);
       const visible=s.residents.filter(p=>!p.archived||lookup(records,p.id));
-      container.innerHTML='<div class="hp20-rent"><header class="hp20-card hp20-rent-overview"><div class="hp20-rent-heading"><div>'
+      const tabs='<nav class="hp20-rent-tabs" aria-label="'+tr('মেসের বিভাগ','Shared rent sections')+'">'
+        +'<button type="button" data-rent-action="tab-month" aria-pressed="'+(activeTab==='month')+'">'+tr('মাসের হিসাব','Monthly ledger')+'</button>'
+        +'<button type="button" data-rent-action="tab-members" aria-pressed="'+(activeTab==='members')+'">'+tr('সদস্য','Members')+'</button>'
+        +'<button type="button" data-rent-action="tab-invoices" aria-pressed="'+(activeTab==='invoices')+'">'+tr('ইনভয়েস','Invoices')+'</button></nav>';
+      const status='<p class="hp20-note hp20-rent-status" role="status" data-rent-status'+(feedback?'':' hidden')+'>'+esc(feedback)+'</p>';
+      if(activeTab==='invoices'){
+        container.innerHTML='<div class="hp20-rent">'+tabs+status+historyHTML(s)+'</div>';
+        return;
+      }
+      if(activeTab==='members'){
+        container.innerHTML='<div class="hp20-rent">'+tabs+peopleHTML(s,status)+'</div>';
+        if(focus)focusEditor();
+        return;
+      }
+      container.innerHTML='<div class="hp20-rent">'+tabs+'<header class="hp20-card hp20-rent-overview"><div class="hp20-rent-heading"><div>'
         +'<h3>'+tr('মাসের ভাড়া • SAR','Monthly rent • SAR')+'</h3><p class="hp20-note">'+tr('কে কত দিয়েছেন, মাস ধরে হিসাব মেলান। ব্যক্তিগত ওয়ালেট এখানে বদলাবে না।','Match each resident’s payments by month. This ledger does not change your personal wallets.')+'</p></div></div>'
         +'<nav class="hp20-rent-month" aria-label="'+tr('ভাড়ার মাস বাছাই','Select rent month')+'">'+monthButton('prev','আগের মাস','Previous month','‹')
         +'<strong id="hp20-rent-current-month" data-rent-selected-month>'+esc(monthText)+'</strong>'+monthButton('next','পরের মাস','Next month','›')+'</nav>'
         +'<div class="hp20-grid hp20-rent-stats" aria-label="'+tr('বাছাই করা মাসের মোট','Totals for the selected month')+'">'+pill(tr('মোট ধার্য','Total charged'),all.charge)
         +pill(tr('পাওয়া গেছে','Total paid'),all.paid,'hp20-rent-paid-value')+pill(tr('এই মাসের বাকি','Due this month'),all.outstanding,all.outstanding?'hp20-rent-due-value':'')
         +pill(tr('বেশি জমা','Overpaid'),all.credit)+'</div>'
-        +'<div class="hp20-actions hp20-rent-main-actions">'+btn('person','সদস্য যোগ করুন','Add resident','','hp20-rent-primary')
+        +'<div class="hp20-actions hp20-rent-main-actions">'+(!s.residents.length?btn('person','সদস্য যোগ করুন','Add resident','','hp20-rent-primary'):'')
         +(s.residents.some(x=>!x.archived)?btn('bulk','সদস্য বেছে ভাড়া ভাগ করুন','Split rent among residents'):'')
         +(Object.keys(records).length?btn('summary',showCopy?'মাসের বিবরণ লুকান':'মাসের বিবরণ দেখুন',showCopy?'Hide monthly statement':'View monthly statement'):'')+'</div></header>'
         +'<p class="hp20-note hp20-rent-status" role="status" data-rent-status'+(feedback?'':' hidden')+'>'+esc(feedback)+'</p>'
@@ -396,15 +501,16 @@
           +'<div class="hp20-actions hp20-rent-statement-actions">'+btn('copy','সারাংশ কপি করুন','Copy statement')
           +(printReady()?btn('print','প্রিন্ট / PDF','Print / PDF'):'')+'</div></section>':'')
         +(visible.length>2?'<label class="hp20-rent-field"><span>'+tr('নাম বা রুম দিয়ে খুঁজুন','Find by name or room')+'</span><input type="search" data-rent-search value="'+esc(search)+'"></label><p class="hp20-note" data-rent-not-found hidden>'+tr('এই নামে বা রুমে কোনো সদস্য নেই।','No residents match this name or room.')+'</p>':'')
-        +'<div class="hp20-grid hp20-rent-list">'+(visible.length?visible.map(p=>card(p,lookup(records,p.id),priorDue(s,month,p.id),monthText)).join(''):
+        +'<div class="hp20-grid hp20-rent-list">'+(visible.length?visible.map(p=>card(p,lookup(records,p.id),priorDue(s,month,p.id),monthText,s)).join(''):
           '<section class="hp20-card"><h3>'+tr('এই মাসে কোনো সদস্য নেই','No residents this month')+'</h3><p class="hp20-note">'+tr('নাম ও রুম লিখে সদস্য যোগ করুন, তারপর ভাড়া বসান।','Add a resident with their name and room, then set their rent.')+'</p></section>')+'</div>'
-        +peopleHTML(s)+'</div>';
+        +'</div>';
       filter();
-      if(focus) {
-        const form=container.querySelector('[data-rent-form]');
-        form?.scrollIntoView?.({block:'nearest'});
-        form?.querySelector('input,select')?.focus?.({preventScroll:true});
-      }
+      if(focus)focusEditor();
+    }
+    function focusEditor() {
+      const form=container.querySelector('[data-rent-form]');
+      form?.scrollIntoView?.({block:'nearest'});
+      form?.querySelector('input,select')?.focus?.({preventScroll:true});
     }
     function filter(){
       const q=search.trim().toLowerCase();
@@ -443,17 +549,16 @@
       const form=ev.target, f=new FormData(form), s=read(), {kind,id,pid}=editor;
       if(!s)return render();
       if (kind==='person') {
-        const name=short(f.get('name'),60), room=short(f.get('room'),30), rent=halalas(f.get('rent')||'0');
-        if (!name||rent===null) return fail('নাম ও ভাড়ার সঠিক অঙ্ক দিন। সর্বোচ্চ দুই ঘর দশমিক।','Enter a name and valid rent, with at most two decimal places.');
-        const existing=s.residents.find(p=>p.id===id);
-        if(id&&!existing) return fail('সদস্যটি পাওয়া যায়নি।','Resident not found.');
-        if (s.residents.some(x=>x.id!==id&&!x.archived&&x.name.toLowerCase()===name.toLowerCase()&&x.room.toLowerCase()===room.toLowerCase())) {
-          return fail('এই রুমে একই নামে একজন সক্রিয় সদস্য আছেন। আলাদা করে চেনার জন্য নামের পাশে কিছু যোগ করুন।','An active resident with that name already uses this room. Add a distinguishing detail to the name.');
-        }
-        if(existing) Object.assign(existing,{name,room,defaultRent:rent});
+        const name=short(f.get('name'),60), room=short(f.get('room'),30), phone=phoneOf(f.get('phone')), rent=halalas(f.get('rent')||'0');
+        if((!name&&!phone)||phone===null||rent===null)return fail('নাম বা সঠিক ফোন দিন। ভাড়ায় সর্বোচ্চ দুই ঘর দশমিক।','Enter a name or valid phone. Use at most two decimal places for rent.');
+        const existing=s.residents.find(p=>p.id===id), candidate={name,room,phone,defaultRent:rent};
+        if(id&&!existing)return fail('সদস্যটি পাওয়া যায়নি।','Resident not found.');
+        if(s.residents.some(x=>x.id!==id&&!x.archived&&duplicateResident(x,candidate)))
+          return fail('একই ফোন বা একই রুমে এই নামে সদস্য আছেন।','That phone or a resident with that name in this room already exists.');
+        if(existing)Object.assign(existing,candidate);
         else {
-          if(s.residents.length>=250) return fail('সদস্যের সীমা পূর্ণ।','Resident limit reached.');
-          s.residents.push({id:freshId(ctx),name,room,defaultRent:rent,archived:false});
+          if(s.residents.length>=250)return fail('সদস্যের সীমা পূর্ণ।','Resident limit reached.');
+          s.residents.push({id:freshId(ctx),...candidate,archived:false});
         }
         return save(s,'সদস্য সেভ হয়েছে।','Resident saved.');
       }
@@ -504,6 +609,10 @@
         editor=null;splitDraft=null;showCopy=false;openHistory.clear();render();
         container.querySelector('[data-rent-action="'+action+'"]')?.focus?.({preventScroll:true});return;
       }
+      if(['tab-month','tab-members','tab-invoices'].includes(action)){
+        activeTab=action.slice(4);
+        editor=null;splitDraft=null;render();container.querySelector('[data-rent-action="'+action+'"]')?.focus?.({preventScroll:true});return;
+      }
       if(action==='cancel'){editor=null;splitDraft=null;render();return;}
       if(action==='summary'){
         showCopy=!showCopy;render();
@@ -518,6 +627,33 @@
       }
       const s=read();
       if(!s)return render();
+      if(action==='invoice-generate'){
+        const roomPanel=button.closest?.('details[data-rent-history]');
+        if(!allowedId(id)||!roomPanel?.open||roomPanel.dataset.rentHistory!==id)return;
+        const result=createInvoice(s,month,id,now(),freshId(ctx));
+        if(!result.invoice)return fail(
+          result.error==='limit'?'ইনভয়েসের ইতিহাসের সীমা পূর্ণ।':'এই মাসের ভাড়া থেকে ইনভয়েস করা যায়নি।',
+          result.error==='limit'?'Invoice history is full.':'Could not create an invoice for this month.');
+        if(result.existing)fail('একই অঙ্কের ইনভয়েস আছে। ইতিহাস থেকে খুলুন।','An invoice for these amounts already exists. Open it from history.');
+        else if(!save(s,'ইনভয়েস সেভ হয়েছে।','Invoice saved.'))return;
+        const scope='month-'+id;
+        invoicePanels.add(scope);
+        const panel=[...container.querySelectorAll('details[data-rent-invoices]')].find(e=>e.dataset.rentInvoices===scope);
+        if(panel)panel.open=true;
+        return;
+      }
+      if(action==='invoice-share'){
+        const panel=button.closest?.('details[data-rent-invoices]');
+        const snap=(s.invoices||[]).find(v=>v.id===pid&&v.residentId===id);
+        const scope=panel?.dataset.rentInvoices;
+        if(!snap||!panel?.open||(scope!=='all-'+id&&(scope!=='month-'+id||snap.month!==month)))return;
+        try{
+          if(!printReady())throw new Error('unavailable');
+          const opened=await window.HisabPrint19.open(invoiceFor(snap));
+          if(opened===false)throw new Error('unavailable');
+        }catch{fail('ইনভয়েস এখনও সেভ আছে; এখন PDF প্রিভিউ খোলা যাচ্ছে না।','The invoice is saved, but the PDF preview could not open.');}
+        return;
+      }
       if(action==='print'||action==='print-resident'){
         if(action==='print'&&!showCopy)return;
         if(action==='print-resident'){
@@ -559,7 +695,7 @@
         const p=s.residents.find(x=>x.id===id);
         if(!p)return;
         if(!p.archived&&!window.confirm(t('সদস্যকে সাবেক করবেন? আগের চার্জ ও পেমেন্ট থাকবে।','Archive this resident? Existing charges and payments stay in the ledger.')))return;
-        if(p.archived&&s.residents.some(r=>r.id!==id&&!r.archived&&r.name.toLowerCase()===p.name.toLowerCase()&&r.room.toLowerCase()===p.room.toLowerCase())) {
+        if(p.archived&&s.residents.some(r=>r.id!==id&&!r.archived&&duplicateResident(r,p))) {
           return fail('এই নামে এই রুমে সক্রিয় সদস্য আছেন। আগে সাবেক সদস্যের নাম আলাদা করুন।','An active resident with that name is in this room. Give this resident a distinguishing name first.');
         }
         p.archived=!p.archived;
@@ -576,6 +712,6 @@
     render();
   }
   hub.register({id:'rent',title:['মেসের হিসাব','Shared rent'],summary:['রুমভাড়া, কিস্তি ও বাকি — নাম ধরে','Room rent, installments and balances by resident'],glyph:'⌂',noMonth:true,mount,validateStorage:(key,data)=>key===KEY&&validate(data)});
-  window.HisabRent15=Object.freeze({key:KEY,validate,summary});
-  if (typeof module==='object' && module.exports) module.exports={halalas,monthValid,dateValid,total,rollup,eachShare,bootstrap,priorDue,blank,withCharge,validate,planSplit,applySplit,summaryFor};
+  window.HisabRent15=Object.freeze({key:KEY,validate,summary,openTab});
+  if (typeof module==='object' && module.exports) module.exports={halalas,monthValid,dateValid,total,rollup,eachShare,bootstrap,priorDue,blank,withCharge,validate,planSplit,applySplit,summaryFor,phoneOf,createInvoice};
 })();

@@ -3,7 +3,7 @@
 'use strict';
 const hub=window.Hisab15;
 if(!hub)return;
-const MAX_EXPRESSION=88, MAX_MONEY_MINOR=99999999999n;
+const MAX_EXPRESSION=88, MAX_MONEY_MAJOR=999999999n;
 const magnitude=n=>n<0n?-n:n;
 function gcd(a,b){a=magnitude(a);b=magnitude(b);while(b){const x=a%b;a=b;b=x;}return a||1n;}
 function rational(n,d=1n){
@@ -73,35 +73,40 @@ function localized(cents,places,locale,trim=false){
   const point=nf.formatToParts(1.2).find(x=>x.type==='decimal')?.value||'.';
   return sign+whole+point+Array.from(digits,d=>nf.format(Number(d))).join('');
 }
-function moneyLimit(x){return x>0n&&x<=MAX_MONEY_MINOR;}
-function moneyInput(s){
+function moneyLimit(x,places=2){return x>0n&&x<(MAX_MONEY_MAJOR+1n)*10n**BigInt(places);}
+function moneyInput(s,places=2){
   const n=asAscii(s);
-  if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(n))throw Error('money');
-  const value=quantize(fromDecimal(n),2);
-  if(!moneyLimit(value))throw Error('money');
+  if(!/^\d{1,9}(?:\.\d{1,3})?$/.test(n)||(n.split('.')[1]||'').length>places)throw Error('money');
+  const value=quantize(fromDecimal(n),places);
+  if(!moneyLimit(value,places))throw Error('money');
   return value;
 }
-function splitAmount(total,count){
-  const amount=moneyInput(total), people=Number(asAscii(count));
+function splitAmount(total,count,places=2){
+  const amount=moneyInput(total,places), people=Number(asAscii(count));
   if(!/^\d{1,3}$/.test(asAscii(count))||!Number.isInteger(people)||people<2||people>200)throw Error('people');
   const div=BigInt(people), base=amount/div, extra=Number(amount%div);
   return {base,plus:extra?base+1n:base,extra,plain:people-extra};
 }
-function percentAmount(total, rate){
-  const money=moneyInput(total), text=asAscii(rate);
+function percentAmount(total, rate,places=2){
+  const money=moneyInput(total,places), text=asAscii(rate);
   if(!/^\d{1,5}(?:\.\d{1,4})?$/.test(text))throw Error('rate');
   return quantize(mul(rational(money,100n),fromDecimal(text)),0);
 }
-function openCore(ctx,type,prefill){
+function openCore(ctx,type,prefill,places=2,currency){
   if((type!=='income'&&type!=='expense')||typeof ctx.api?.openModal!=='function')return false;
   try{ctx.api.openModal('transaction','',{type});}catch{return false;}
   const form=document.querySelector('#modal-root #entity-form[data-kind="transaction"]');
   if(!form||form.dataset.id!==''||form.querySelector('select[name="type"]')?.value!==type)return false;
   const amount=form.querySelector('input[type="number"][name="amount"]');
   if(!amount)return false;
-  if(typeof prefill==='bigint'&&moneyLimit(prefill)&&amount.value===''){
-    amount.value=canonical(prefill,2);
-    amount.dispatchEvent(new Event('input',{bubbles:true}));
+  if(typeof prefill==='bigint'&&moneyLimit(prefill,places)&&amount.value===''){
+    const wallet=form.querySelector('select[name="walletId"]');
+    if(currency&&wallet&&typeof ctx.api.walletCurrency20==='function'&&ctx.api.walletCurrency20(wallet.value)!==currency){
+      ctx.toast(ctx.t('ফর্ম খোলা হয়েছে। অন্য মুদ্রার ওয়ালেট হওয়ায় অঙ্ক বসানো হয়নি।','Form opened. The amount was not filled because the wallet uses another currency.'));
+    }else{
+      amount.value=canonical(prefill,places);
+      amount.dispatchEvent(new Event('input',{bubbles:true}));
+    }
   }
   // Focus without requesting submission; users still review and save through the core modal.
   amount.focus({preventScroll:true});
@@ -111,6 +116,7 @@ function mount(container,ctx){
   const {t,esc}=ctx, locale=t('bn-BD','en-GB');
   const raw=String(ctx.api.state?.()?.profile?.currency||'');
   const currency=/^[A-Z]{3}$/.test(raw)?raw:t('অ্যাপের মুদ্রা','app currency');
+  const places=currency==='KWD'?3:2, allowed=value=>moneyLimit(value,places), precision=10n**BigInt(places);
   let mode='calc', expression='', calculated=false, transfer=null;
   const text=(bn,en)=>esc(t(bn,en));
   const button=(label,attr,cls='')=>'<button type="button" '+attr+(cls?' class="'+cls+'"':'')+'>'+label+'</button>';
@@ -141,7 +147,7 @@ function mount(container,ctx){
     switch(ex.message){
       case 'divide': return text('শূন্য দিয়ে ভাগ করা যায় না।','Cannot divide by zero.');
       case 'large': return text('হিসাবটি অনেক বড়।','The calculation is too large.');
-      case 'money': return text('ধনাত্মক পরিমাণ দিন; দশমিকের পর সর্বোচ্চ দুই ঘর।','Enter a positive amount with up to two decimal places.');
+      case 'money': return text('ধনাত্মক পরিমাণ দিন; মুদ্রার দশমিক সীমা: ','Enter a positive amount. Currency decimal limit: ')+places;
       case 'people': return text('২ থেকে ২০০ জন লিখুন।','Enter between 2 and 200 people.');
       case 'rate': return text('সঠিক শতাংশ লিখুন; দশমিকের পর সর্বোচ্চ চার ঘর।','Enter a valid percent with up to four decimal places.');
       default: return text('হিসাবটি পূর্ণ করুন।','Complete the expression.');
@@ -156,12 +162,12 @@ function mount(container,ctx){
       container.querySelector('[data-qh-expression]').textContent=expression||'0';
       if(expression){
         try{
-          const ratio=evaluate(expression), rounded=quantize(ratio,8), cents=quantize(ratio,2);
+          const ratio=evaluate(expression), rounded=quantize(ratio,8), cents=quantize(ratio,places);
           shown=localized(rounded,8,locale,true);
           if(rounded*ratio.d!==ratio.n*100000000n)shown='≈ '+shown;
-          if(moneyLimit(cents)){
+          if(allowed(cents)){
             transfer=cents;
-            if(ratio.n*100n!==cents*ratio.d)note=text('ফর্মের জন্য দুই দশমিক ঘরে: ','Form amount rounded to two decimals: ')+esc(localized(cents,2,locale)+' '+currency)+'.';
+            if(ratio.n*precision!==cents*ratio.d)note=text('ফর্মের জন্য মুদ্রার দশমিক ঘরে: ','Form amount rounded to this currency’s precision: ')+esc(localized(cents,places,locale)+' '+currency)+'.';
           }
         }catch(ex){if(showError||ex.message==='divide'||ex.message==='large')shown=error(ex);}
       }
@@ -171,19 +177,19 @@ function mount(container,ctx){
       if(total.trim()&&other.trim()){
         try{
           if(mode==='split'){
-            const s=splitAmount(total,other), amount=(n)=>esc(localized(n,2,locale)+' '+currency);
-            if(s.extra===0){shown=text('জনপ্রতি','Each person')+': '+amount(s.base);if(moneyLimit(s.base))transfer=s.base;}
+            const s=splitAmount(total,other,places), amount=(n)=>esc(localized(n,places,locale)+' '+currency);
+            if(s.extra===0){shown=text('জনপ্রতি','Each person')+': '+amount(s.base);if(allowed(s.base))transfer=s.base;}
             else{
               shown=esc(localized(BigInt(s.extra),0,locale))+' '+text('জন দেন','people pay')+' '+amount(s.plus)+' · '+esc(localized(BigInt(s.plain),0,locale))
                 +' '+text('জন দেন','people pay')+' '+amount(s.base);
-              note=text('মোট টাকা ঠিক মেলাতে কয়েকজন ০.০১ বেশি দেবেন। ফর্মে নেওয়ার জন্য ভাগের অঙ্ক বাছুন।','A few people pay one minor unit more so the split totals exactly. Choose a share to use it in the form.');
+              note=text('মোট ঠিক মেলাতে কয়েকজন সামান্য বেশি দেবেন। ফর্মে নিতে ভাগের অঙ্ক বাছুন।','A few people pay one minor unit more so the split totals exactly. Choose a share to use in the form.');
               splitOptions='<label class="qh23-choice">'+text('ভাগের অঙ্ক','Share amount')+'<select data-qh-choice><option value="">'+text('বেছে নিন','Choose a share')+'</option>'
-                +(moneyLimit(s.base)?'<option value="'+s.base+'">'+amount(s.base)+'</option>':'')+(moneyLimit(s.plus)?'<option value="'+s.plus+'">'+amount(s.plus)+'</option>':'')+'</select></label>';
+                +(allowed(s.base)?'<option value="'+s.base+'">'+amount(s.base)+'</option>':'')+(allowed(s.plus)?'<option value="'+s.plus+'">'+amount(s.plus)+'</option>':'')+'</select></label>';
             }
           }else{
-            const n=percentAmount(total,other);
-            shown=esc(localized(n,2,locale)+' '+currency);
-            if(moneyLimit(n))transfer=n;
+            const n=percentAmount(total,other,places);
+            shown=esc(localized(n,places,locale)+' '+currency);
+            if(allowed(n))transfer=n;
           }
         }catch(ex){shown=error(ex);}
       }else hint=text('ফল দেখতে দুটো ঘর পূরণ করুন।','Fill in both fields to see the result.');
@@ -220,7 +226,7 @@ function mount(container,ctx){
   container.addEventListener('change',e=>{
     if(!e.target.matches('[data-qh-choice]'))return;
     const v=e.target.value;
-    transfer=/^\d{1,12}$/.test(v)&&moneyLimit(BigInt(v))?BigInt(v):null;
+    transfer=/^\d{1,12}$/.test(v)&&allowed(BigInt(v))?BigInt(v):null;
     const buttons=container.querySelector('[data-qh-transfer-buttons]');if(buttons)buttons.hidden=transfer===null;
   });
   container.addEventListener('click',e=>{
@@ -230,7 +236,7 @@ function mount(container,ctx){
     if(!b.dataset.qhFlow)return;
     const explicit=b.hasAttribute('data-qh-amount');
     if(explicit&&transfer===null)return;
-    if(!openCore(ctx,b.dataset.qhFlow,explicit?transfer:null))ctx.toast(t('সাধারণ আয়/খরচের ফর্ম খোলা যায়নি।','The standard income/expense form could not be opened.'));
+    if(!openCore(ctx,b.dataset.qhFlow,explicit?transfer:null,places,currency))ctx.toast(t('সাধারণ আয়/খরচের ফর্ম খোলা যায়নি।','The standard income/expense form could not be opened.'));
   });
   container.addEventListener('keydown',e=>{
     if(mode!=='calc'||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('input,select,textarea,[contenteditable]'))return;

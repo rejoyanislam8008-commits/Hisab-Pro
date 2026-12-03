@@ -95,7 +95,7 @@
     const summary=home.querySelector('.hp16-summary'), graph=home.querySelector('.hp16-graph'), quick=home.querySelector('.hp16-quick');
     const t=api.totals(api.ui().month), curr=api.state().profile.currency;
     const month=api.ui().month;
-    const rows=(api.state().transactions||[]).filter(r=>r.date?.startsWith(month)&&['income','expense'].includes(r.type)).sort((a,b)=>a.date.localeCompare(b.date)).slice(-60);
+    const rows=(api.state().transactions||[]).filter(r=>r.date?.startsWith(month)&&['income','expense'].includes(r.type)&&(!api.txnCurrency20||api.txnCurrency20(r)===curr)).sort((a,b)=>a.date.localeCompare(b.date)).slice(-60);
     const summaryLabels=['এই মাসের আয়','এই মাসের খরচ','এই মাসের সঞ্চয়'];
     const vals=[t.totalIncome,t.expenses,t.savings];
     summary?.querySelectorAll(':scope>div').forEach((tile,i)=>{

@@ -1,4 +1,4 @@
-/* Update 019: compact red countdowns and offline tones for Android personal alarms. */
+/* Update 020: compact personal alarms and an independent read-only dashboard summary. */
 (() => {
   'use strict';
   const hub=window.Hisab15;
@@ -45,14 +45,34 @@
     const pad=x=>String(x).padStart(2,'0');
     return {date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),time:pad(d.getHours())+':'+pad(d.getMinutes())};
   }
+  function alarmWhen(row){
+    if(Number.isFinite(row?.when)&&row.when>0)return row.when;
+    if(typeof row?.date!=='string'||typeof row?.time!=='string')return null;
+    return civilTarget(row.date,row.time);
+  }
+  function nextFrom(state,now=Date.now()){
+    if(state?.ok!==true||state.exact!==true||state.notifications!==true||!Array.isArray(state.alarms))return null;
+    let result=null;
+    for(const row of state.alarms){
+      if(!row||!cleanId(row.id)||row.enabled!==true||row.status!=='scheduled'||typeof row.title!=='string')continue;
+      const when=alarmWhen(row),label=row.title.trim().slice(0,80);
+      if(!label||!Number.isSafeInteger(when)||when<=now||when-now>366*86400000)continue;
+      if(!result||when<result.when)result={when,label};
+    }
+    return result;
+  }
+  window.HisabPersonalAlarm=Object.freeze({getNext:()=>nextFrom(request('status'))});
+  const publishChange=()=>window.dispatchEvent(new Event('hisab:personal-alarm-changed'));
   let lastCleanup=null;
   function mount(container,ctx){
     const {t,esc}=ctx;
     const initial=request('status');
     if(lastCleanup){lastCleanup();lastCleanup=null;}
     if(!initial||initial.ok!==true){
-      container.innerHTML='<section class="hp20-card"><h2>'+t('Android অ্যাপ দরকার','Android app required')+'</h2><p class="hp20-note">'
-        +t('এই ওয়েব সংস্করণে ফোনের অ্যালার্ম বসবে না। ব্যক্তিগত অ্যালার্ম চালাতে সর্বশেষ Hisab Pro Android APK খুলুন।','This web version cannot schedule phone alarms. Open the latest Hisab Pro Android APK to use personal alarms.')
+      container.innerHTML='<section class="hp20-card hp22-alarm-panel hp22-alarm-empty"><span class="hp22-alarm-kicker">'
+        +t('ব্যক্তিগত অ্যালার্ম','Personal alarm')+'</span><h2>'+t('Android অ্যাপ দরকার','Android app required')
+        +'</h2><p class="hp20-note">'
+        +t('ওয়েব ব্রাউজার থেকে ফোনের অ্যালার্ম বসানো যায় না। ব্যক্তিগত অ্যালার্ম সেট করতে Hisab Pro Android অ্যাপ খুলুন।','This browser cannot schedule phone alarms. Open the Hisab Pro Android app to set a personal alarm.')
         +'</p></section>';
       return;
     }
@@ -60,8 +80,8 @@
     let previewTone='', previewText='', previewTime=0, nextPreviewCheck=0;
     const toneReady=initial.toneVersion===18;
     const names={dawn:t('ভোরের ঝংকার','Dawn chimes'),crystal:t('স্ফটিক ঘণ্টা','Crystal bells'),pulse:t('তালের স্পন্দন','Focus pulse'),system:t('ফোনের অ্যালার্ম টোন','Phone alarm tone')};
-    const labelsClock=[t('দিন','Days'),t('ঘণ্টা','Hours'),t('মিনিট','Minutes'),t('সেকেন্ড','Seconds')];
-    const formatCount=new Intl.NumberFormat(t('bn-BD','en-GB'),{minimumIntegerDigits:2,useGrouping:false});
+    const dayCount=new Intl.NumberFormat(t('bn-BD','en-GB'),{useGrouping:false});
+    const two=n=>String(n).padStart(2,'0');
     const language=document.documentElement.lang==='en'?'en':'bn';
     const formatDate=(date,time)=>{
       if(!validClock(date,time))return date+' · '+time;
@@ -83,24 +103,24 @@
     function apply(data, text){
       if(data?.ok!==true){
         feedback=errorText(data?.error);
+        ctx.toast(feedback);
         if(typeof data?.exact==='boolean')state={...state,exact:data.exact};
         if(typeof data?.notifications==='boolean')state={...state,notifications:data.notifications};
         draw();
         return false;
       }
       state=data;
+      publishChange();
       if(text)ctx.toast(text);
       return true;
     }
     const button=(label,attr)=>'<button type="button" '+attr+'>'+label+'</button>';
     const defaultRow=()=>({...localParts(new Date(Date.now()+5*60*1000)),title:'',enabled:true,tone:toneReady?'dawn':'system'});
     const clock=(scope,data)=>{
-      const title=scope==='form'?t('অ্যালার্ম বাজতে বাকি','Time until alarm'):t('বাজতে বাকি','Time remaining');
+      const title=t('বাজতে বাকি','Time remaining');
       return '<div class="hp22-alarm-timer" data-alarm18-count="'+scope+'"'+(data?' data-when="'+esc(String(data))+'"':'')+'>'
         +'<span class="hp22-alarm-timer-title">'+esc(title)+'</span>'
-        +'<div class="hp22-alarm-digits" role="timer" aria-label="'+esc(title)+'">'+labelsClock.map((word,i)=>
-          '<span class="hp22-alarm-unit hp22-alarm-unit-'+i+'"'+(i===0?' data-alarm19-days hidden':'')+'>'
-          +'<b data-alarm18-digit="'+i+'">—</b> <span class="hp22-alarm-unit-label">'+esc(word)+'</span></span>').join('')+'</div>'
+        +'<span class="hp22-alarm-digits" role="timer" aria-label="'+esc(title)+'" aria-live="off"><span class="hp22-alarm-days" data-alarm19-days hidden></span><b data-alarm20-clock>--:--:--</b></span>'
         +'<small data-alarm18-timer-hint hidden></small></div>';
     };
     function tick(){
@@ -114,19 +134,21 @@
         const parts=remaining(target,now);
         const ordinary=Number.isFinite(target)&&target>0;
         const dayGroup=item.querySelector('[data-alarm19-days]');
-        if(dayGroup)dayGroup.hidden=!(parts?.[0]>0);
+        if(dayGroup){
+          const dayText=parts?.[0]>0?dayCount.format(parts[0])+' '+(language==='bn'?'দিন':parts[0]===1?'day':'days'):'';
+          if(dayGroup.textContent!==dayText)dayGroup.textContent=dayText;
+          dayGroup.hidden=!dayText;
+        }
         const hint=item.querySelector('[data-alarm18-timer-hint]');
         const label=inForm?(!ordinary?t('সঠিক তারিখ ও সময় বেছে নিন।','Choose a valid date and time.'):
           !parts?t('ভবিষ্যতের সময় বেছে নিন।','Choose a future time.'):
-          !form.elements.enabled.checked?t('প্রিভিউ: এই অ্যালার্মটি বন্ধ।','Preview only: this alarm is off.'):''):
+          !form.elements.enabled.checked?t('শুধু প্রিভিউ · অ্যালার্ম বন্ধ','Preview only · alarm off'):''):
           !parts?t('নির্ধারিত সময় হয়েছে।','The scheduled time has arrived.'):'';
         if(hint.textContent!==label)hint.textContent=label;
         hint.hidden=!label;
-        for(const num of item.querySelectorAll('[data-alarm18-digit]')){
-          const unit=Number(num.dataset.alarm18Digit);
-          const text=parts?formatCount.format(parts[unit]):ordinary?formatCount.format(0):'—';
-          if(num.textContent!==text)num.textContent=text;
-        }
+        const clockNode=item.querySelector('[data-alarm20-clock]');
+        const text=parts?parts.slice(1).map(two).join(':'):ordinary?'00:00:00':'--:--:--';
+        if(clockNode&&clockNode.textContent!==text)clockNode.textContent=text;
       }
     }
     function describePreview(text){
@@ -164,48 +186,68 @@
       if(form)draft={title:form.elements.title.value,date:form.elements.date.value,time:form.elements.time.value,
         enabled:form.elements.enabled.checked,tone:toneKey(form.elements.tone?.value)};
     }
+    let focusRefresh=0;
     function refresh(){
       if(!container.isConnected){if(lastCleanup===cleanup){cleanup();lastCleanup=null;}return;}
       if(document.visibilityState==='hidden'){endPreview();return;}
       const next=request('status');
-      if(next?.ok&&JSON.stringify(next)!==JSON.stringify(state)){snapshot();state=next;draw();}
-
+      if(next?.ok&&JSON.stringify(next)!==JSON.stringify(state)){
+        const form=container.querySelector('[data-alarm16-form]');
+        // Replacing a focused native date/time control can close the Android picker.
+        if(form?.contains(document.activeElement)&&document.activeElement.matches('input, select'))return;
+        const prior=JSON.stringify(nextFrom(state));
+        snapshot();state=next;draw();
+        if(prior!==JSON.stringify(nextFrom(next)))publishChange();
+      }
     }
     function draw(){
       const active=!!state.exact&&!!state.notifications;
       const rows=(Array.isArray(state.alarms)?state.alarms:[]).filter(row=>row&&cleanId(row.id)).sort((a,b)=>Number(b.enabled)-Number(a.enabled)||(''+a.date+a.time).localeCompare(''+b.date+b.time));
+      const next=nextFrom(state);
       const row=draft || (editing?rows.find(x=>x.id===editing):null) || defaultRow();
       const s=labels();
-      container.innerHTML='<section class="hp20-card"><h2>'+t('নিজের অ্যালার্ম','Your alarms')+'</h2>'
-        +'<p class="hp20-note">'+t('এটি নামাজের অ্যালার্ম থেকে আলাদা, একবার বাজে এবং ফোনের স্থানীয় সময় ব্যবহার করে। শব্দের জন্য ফোনের অ্যালার্ম ভলিউম দেখুন।','This is separate from prayer alarms, runs once and uses the phone’s local time. Check your phone’s alarm volume for sound.')+'</p>'
-        +(!state.exact?'<p class="hp20-note">'+errorText('exact')+'</p>'+button(t('অ্যালার্ম অনুমতি খুলুন','Open alarm permission'),'data-alarm16-permission="exact"'):'')
-        +(!state.notifications?'<p class="hp20-note">'+errorText('notifications')+'</p>'+button(t('নোটিফিকেশন চালু করুন','Open notification settings'),'data-alarm16-permission="notifications"'):'')
-        +(active?'<p class="hp20-note">'+t('অ্যালার্ম ও নোটিফিকেশন অনুমতি চালু আছে।','Alarm and notification permissions are on.')+'</p>':'')
-        +(state.ringing?'<div class="hp20-actions">'+button(t('বাজা বন্ধ করুন','Stop ringing'),'data-alarm16-stop')+'</div>':'')
-        +'</section><section class="hp20-card"><h2>'+(editing?t('অ্যালার্ম বদলান','Edit alarm'):t('নতুন অ্যালার্ম','New alarm'))+'</h2>'
-        +'<form class="hp20-grid" data-alarm16-form><label>'+t('কেন বাজবে?','Alarm label')+'<input name="title" maxlength="80" required value="'+esc(row.title)+'" placeholder="'+t('যেমন: কাজে যাওয়ার সময়','For example: Time for work')+'"></label>'
-        +'<label>'+t('তারিখ','Date')+'<input type="date" name="date" required value="'+esc(row.date)+'"></label>'
-        +'<label>'+t('সময়','Time')+'<input type="time" name="time" required value="'+esc(row.time)+'"></label>'
-        +'<label><input type="checkbox" name="enabled"'+(row.enabled?' checked':'')+'> '+t('সময়মতো বাজবে','Ring at selected time')+'</label>'
+      container.innerHTML='<section class="hp20-card hp22-alarm-panel hp22-alarm-overview"><div class="hp22-alarm-head"><h2>'
+        +t('পরের অ্যালার্ম','Next alarm')+'</h2><span class="hp22-alarm-ready" data-ready="'+(active?'yes':'no')+'">'
+        +(active?t('প্রস্তুত','Ready'):t('অনুমতি প্রয়োজন','Permission needed'))+'</span></div>'
+        +(next?'<div class="hp22-alarm-next"><strong>'+esc(next.label)+'</strong><time datetime="'+new Date(next.when).toISOString()+'">'
+          +esc(formatDate(localParts(new Date(next.when)).date,localParts(new Date(next.when)).time))+'</time>'+clock('next',next.when)+'</div>'
+          :'<p class="hp20-note hp22-alarm-no-next">'+t('সক্রিয় অ্যালার্ম নেই।','No upcoming alarm.')+'</p>')
+        +(state.ringing?'<div class="hp20-actions hp22-alarm-ringing">'+button(t('বাজা বন্ধ করুন','Stop ringing'),'class="hp20-danger" data-alarm16-stop')+'</div>':'')
+        +(!active?'<div class="hp22-alarm-permissions">'
+          +(!state.exact?'<div><p class="hp20-note">'+errorText('exact')+'</p>'+button(t('অ্যালার্ম অনুমতি খুলুন','Open alarm permission'),'class="hp20-btn" data-alarm16-permission="exact"')+'</div>':'')
+          +(!state.notifications?'<div><p class="hp20-note">'+errorText('notifications')+'</p>'+button(t('নোটিফিকেশন চালু করুন','Open notification settings'),'class="hp20-btn" data-alarm16-permission="notifications"')+'</div>':'')
+          +'</div>':'')
+        +'</section><section class="hp20-card hp22-alarm-panel"><div class="hp22-alarm-head"><h2>'
+        +(editing?t('অ্যালার্ম বদলান','Edit alarm'):t('নতুন অ্যালার্ম','New alarm'))+'</h2></div>'
+        +'<p class="hp20-note hp22-alarm-form-note">'+t('এই অ্যালার্ম ফোনের স্থানীয় সময়ে একবার বাজে।','This alarm rings once at the phone’s local time.')+'</p>'
+        +'<form class="hp20-grid hp22-alarm-form" data-alarm16-form><label>'+t('কেন বাজবে?','Alarm label')+'<input name="title" maxlength="80" required value="'+esc(row.title)+'" placeholder="'+t('যেমন: কাজে যাওয়ার সময়','For example: Time for work')+'"></label>'
+        +'<div class="hp22-alarm-datetime"><label>'+t('তারিখ','Date')+'<input type="date" name="date" required value="'+esc(row.date)+'"></label>'
+        +'<label>'+t('সময়','Time')+'<input type="time" name="time" required value="'+esc(row.time)+'"></label></div>'
         +clock('form')
         +(toneReady?'<label>'+t('অ্যালার্মের টোন','Alarm tone')+'<select name="tone">'+toneIds.map(k=>'<option value="'+k+'"'+(k===toneKey(row.tone)?' selected':'')+'>'+esc(names[k])+'</option>').join('')+'</select></label>'
           +'<div class="hp20-actions hp22-alarm-audio">'+button(t('টোন শুনুন','Preview tone'),'data-alarm18-preview')
           +button(t('শোনা বন্ধ','Stop preview'),'data-alarm18-stop-preview')+'</div><p class="hp20-note hp22-alarm-audio" role="status" data-alarm18-preview-status>'+esc(previewText)+'</p>':
-          '<p class="hp20-note">'+t('নতুন টোন পেতে Update 018-এর Android APK ইনস্টল করুন।','Install the Update 018 Android APK for the bundled tones.')+'</p>')
+          '<p class="hp20-note">'+t('নতুন টোন পেতে সর্বশেষ Android APK ইনস্টল করুন।','Install the latest Android APK for the bundled tones.')+'</p>')
+        +'<label class="hp22-alarm-toggle"><input type="checkbox" name="enabled"'+(row.enabled?' checked':'')+'> <span>'+t('সময়মতো বাজবে','Ring at selected time')+'</span></label>'
         +'<div class="hp20-actions hp22-alarm-submit"><button type="submit" class="hp20-primary hp22-alarm-save">'+t('অ্যালার্ম সেভ','Save alarm')+'</button>'
         +(editing?button(t('বাতিল','Cancel'),'data-alarm16-cancel'):'')+'</div>'
         +'<p role="status" aria-live="polite" class="hp20-note hp22-alarm-feedback">'+esc(feedback)+'</p></form></section>'
-        +'<section class="hp20-card"><h2>'+t('সেভ করা অ্যালার্ম','Saved alarms')+'</h2>'
-        +(rows.length?rows.map(a=>'<article class="hp20-card hp22-alarm-row"><strong>'+esc(a.title)+'</strong><p class="hp22-alarm-meta">'
-          +'<span class="hp22-alarm-date">'+esc(formatDate(a.date,a.time))+'</span> · '
-          +'<span class="hp22-alarm-status">'+esc(s[a.status]||s.paused)+'</span>'
+        +'<section class="hp20-card hp22-alarm-panel"><div class="hp22-alarm-head"><h2>'+t('সেভ করা অ্যালার্ম','Saved alarms')+'</h2>'
+        +'<span class="hp22-alarm-total">'+dayCount.format(rows.length)+'</span></div>'
+        +(rows.length&&typeof window.HisabPrint19?.open==='function'
+          ?'<div class="hp20-actions hp22-alarm-row-actions">'+button(t('অ্যালার্ম সময়সূচির PDF','Alarm schedule PDF'),
+            'class="hp20-btn" data-alarm20-pdf')+'</div>':'')
+        +(rows.length?'<div class="hp22-alarm-list">'+rows.map(a=>'<article class="hp22-alarm-row"><div class="hp22-alarm-row-head"><strong>'+esc(a.title)+'</strong>'
+          +'<span class="hp22-alarm-status" data-status="'+(a.status==='scheduled'?'on':a.status==='blocked'?'blocked':'off')+'">'+esc(s[a.status]||s.paused)+'</span></div><p class="hp22-alarm-meta">'
+          +'<span class="hp22-alarm-date">'+esc(formatDate(a.date,a.time))+'</span>'
           +(toneReady?' · <span class="hp22-alarm-tone">'+esc(names[toneKey(a.tone)])+'</span>':'')+'</p>'
-          +(a.status==='scheduled'&&a.enabled?clock('card',Number(a.when)||civilTarget(a.date,a.time)):'')
-          +'<div class="hp20-actions">'+button(t('বদলান','Edit'),'data-alarm16-edit="'+esc(a.id)+'"')
+          +(a.status==='scheduled'&&a.enabled?clock('card',alarmWhen(a)):'')
+          +'<div class="hp20-actions hp22-alarm-row-actions">'+button(t('বদলান','Edit'),'data-alarm16-edit="'+esc(a.id)+'"')
           +(a.enabled?button(t('বন্ধ করুন','Turn off'),'data-alarm16-pause="'+esc(a.id)+'"'):'')
-          +button(t('সরান','Remove'),'data-alarm16-remove="'+esc(a.id)+'"')+'</div></article>').join('')
-          :'<p class="hp20-note">'+t('এখনো কোনো অ্যালার্ম নেই।','No alarms yet.')+'</p>')+'</section>';
+          +button(t('সরান','Remove'),'class="hp20-danger" data-alarm16-remove="'+esc(a.id)+'"')+'</div></article>').join('')+'</div>'
+          :'<p class="hp20-note hp22-alarm-no-next">'+t('এখনো কোনো অ্যালার্ম নেই।','No alarms yet.')+'</p>')+'</section>';
       const alarmForm=container.querySelector('[data-alarm16-form]');
+      alarmForm.addEventListener('focusout',()=>{clearTimeout(focusRefresh);focusRefresh=setTimeout(refresh,130);});
       alarmForm.addEventListener('input',tick);
       alarmForm.addEventListener('change',e=>{
         if(e.target?.name==='tone')endPreview();
@@ -222,6 +264,14 @@
         const result=request('set',JSON.stringify({id,lang:language,...values}));
         const message=values.enabled?t('অ্যালার্মের সময় বসানো হয়েছে।','Alarm scheduled.'):t('অ্যালার্ম বন্ধ অবস্থায় সেভ হয়েছে।','Alarm saved without scheduling.');
         if(apply(result,message)){editing=null;draft=null;feedback='';draw();}
+      });
+      container.querySelector('[data-alarm20-pdf]')?.addEventListener('click',()=>{
+        // Use only the displayed saved rows, not the draft, native objects, or tones.
+        window.HisabPrint19?.open?.({kind:'general',title:t('ব্যক্তিগত অ্যালার্মের সময়সূচি','Personal alarm schedule'),
+          context:[t('সময়: ফোনের স্থানীয় সময়','Times shown in the phone’s local time')],
+          sections:[{title:t('সেভ করা অ্যালার্ম','Saved alarms'),
+            columns:[t('অ্যালার্মের নাম','Alarm label'),t('স্থানীয় তারিখ ও সময়','Local date and time'),t('অবস্থা','Status')],
+            rows:rows.map(a=>[String(a.title??''),formatDate(a.date,a.time),s[a.status]||s.paused])}]});
       });
       container.querySelector('[data-alarm16-cancel]')?.addEventListener('click',()=>{endPreview();editing=null;draft=null;feedback='';draw();});
       container.querySelector('[data-alarm16-stop]')?.addEventListener('click',()=>{snapshot();if(apply(request('stop'),t('বাজা বন্ধ করা হয়েছে।','Ringing stopped.')))draw();});
@@ -243,7 +293,7 @@
       tick();
     }
     const timer=setInterval(refresh,4000), ticker=setInterval(()=>{tick();previewTick();},230);
-    function cleanup(){clearInterval(timer);clearInterval(ticker);endPreview();window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);}
+    function cleanup(){clearInterval(timer);clearInterval(ticker);clearTimeout(focusRefresh);endPreview();window.removeEventListener('focus',refresh);document.removeEventListener('visibilitychange',refresh);}
     draw();
     lastCleanup=cleanup;
     window.addEventListener('focus',refresh);
