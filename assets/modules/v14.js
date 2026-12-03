@@ -150,7 +150,7 @@
   // The original app contains four modal systems. Add a history entry only
   // when an actual dialog opens, and consume it when the dialog closes.
   const modalOpen=()=>Boolean(document.querySelector(
-    '#modal-root .modal-overlay, #v11-modal-root .v11-overlay, #v12-modal .v12-shade, #v13-modal .v13-overlay, #v14-dialog .v14-backdrop'));
+    '#modal-root .modal-overlay, #v11-modal-root .v11-overlay, #v12-modal .v12-shade, #v13-modal .v13-overlay, #v14-dialog .v14-backdrop, #v15-dialog .hp15-backdrop')); 
   let modalBackPending=false;
   function synchronizeModalHistory(){
     if(modalOpen()&&!history.state?.hpModal){
@@ -163,6 +163,7 @@
   window.addEventListener('click',()=>setTimeout(synchronizeModalHistory,0),true);
   window.addEventListener('submit',()=>setTimeout(synchronizeModalHistory,0),true);
   function dismissOverlays(){
+    document.getElementById('v15-dialog')?.remove();
     close();
     const v13=document.querySelector('#v13-modal [data-v13="close-modal"]');if(v13)v13.click();
     const v12=document.querySelector('#v12-modal [data-v12="close-modal"]');if(v12)v12.click();
