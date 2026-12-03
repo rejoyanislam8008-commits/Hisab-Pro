@@ -1,5 +1,4 @@
 name: Hisab Pro - Manual APK and Website
-
 # No automatic triggers: ZIP upload / commit does NOT start this workflow.
 on:
   workflow_dispatch:
@@ -20,7 +19,6 @@ permissions:
 concurrency:
   group: hisab-pro-manual
   cancel-in-progress: false
-
 jobs:
   prepare:
     name: Validate ZIP updates and prepare app files
@@ -30,7 +28,6 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-
       - name: Detect and stage Update ZIPs uploaded at Repository root
         shell: bash
         run: |
@@ -54,7 +51,6 @@ jobs:
           if not found:
               print('No new ZIP in repository root; using previously uploaded ZIPs, if any.')
           PYROOTZIP
-
       - name: Test the update system
         run: python3 -m unittest discover -s tests -v
 
@@ -68,7 +64,6 @@ jobs:
           from pathlib import Path
           import re
           import shutil
-
           site = Path('dist')
           modules = site / 'assets' / 'modules'
           # Version modules are ordinary app assets, not standalone root files.
@@ -82,7 +77,6 @@ jobs:
               dst = modules / src.name
               shutil.move(str(src), str(dst))
               changed.append(src.name)
-
           # On future builds, previously saved modules are already inside assets/.
           # Normalize links even when no new root modules were uploaded.
           if modules.is_dir():
@@ -105,7 +99,6 @@ jobs:
                                        updated, count=1)
                   if updated != old:
                       target.write_text(updated, encoding='utf-8')
-
               # Check that all local CSS/JS references resolve before APK build.
               html = (site / 'index.html').read_text(encoding='utf-8')
               refs = re.findall(r'(?:src|href)=["\'](\./[^"\']+\.(?:css|js))["\']', html)
@@ -114,7 +107,6 @@ jobs:
                   raise SystemExit('Missing app assets after organizing: ' + ', '.join(missing))
           print(f'Organized {len(changed)} root version files into assets/modules/.')
           PYORGANIZE
-
       - name: Keep previously installed features when old ZIPs were removed
         shell: bash
         run: |
@@ -143,7 +135,6 @@ jobs:
                       shutil.copy2(source, target)
                       print(f'Preserved previous app file: {item}')
           PYPERSIST
-
       - name: Store ready-to-build website
         uses: actions/upload-artifact@v4
         with:
@@ -160,7 +151,6 @@ jobs:
     steps:
       - name: Download Android project
         uses: actions/checkout@v6
-
       - name: Get updated app files
         uses: actions/download-artifact@v4
         with:
@@ -169,7 +159,6 @@ jobs:
 
       - name: Prepare offline app inside the APK
         run: python3 scripts/prepare_android.py --site dist --android android
-
       - name: Install native prayer notifications and audio (optional update asset)
         shell: bash
         run: |
@@ -203,7 +192,89 @@ jobs:
                   target.write_bytes(contents)
                   print('Installed Android prayer source:', rel)
           PYNATIVE
+      - name: Apply Royal launcher and foreground location after existing prayer extension
+        shell: bash
+        run: |
+          python3 - <<'PYROYAL'
+          from pathlib import Path
+          import base64
+          import hashlib
+          import json
+          import re
+          import shutil
+          import xml.etree.ElementTree as ET
 
+          root = Path('android/app/src/main')
+          asset = Path('dist/assets/hisab-location-native.json')
+          if not asset.is_file():
+              print('No Royal location extension; keeping existing Android build behavior.')
+              raise SystemExit(0)
+          bundle = json.loads(asset.read_text(encoding='utf-8'))
+          if set(bundle) != {'type', 'base64', 'sha256'} or bundle['type'] != 'hisab-pro-royal-location-1':
+              raise SystemExit('Invalid Royal location extension metadata')
+          source = base64.b64decode(bundle['base64'], validate=True)
+          if len(source) > 28000 or hashlib.sha256(source).hexdigest() != bundle['sha256']:
+              raise SystemExit('Royal location extension hash failed')
+          pkg = root / 'java/com/hisabpro/finance'
+          activity = pkg / 'MainActivity.java'
+          java = activity.read_text(encoding='utf-8')
+          bridge = 'webView.addJavascriptInterface(new HisabLocationBridge(this, webView), "HisabProLocation");'
+          if bridge not in java:
+              # Patch the effective source after the existing prayer extension has been installed.
+              pattern = r'(?m)^([ \t]*)webView\.loadUrl\(\s*[^;\n]+\);'
+              java, count = re.subn(pattern, lambda m: m[1]+bridge+'\n'+m[0], java, count=1)
+              if count != 1:
+                  raise SystemExit('Cannot attach Royal location: MainActivity WebView startup changed.')
+          (pkg / 'HisabLocationBridge.java').write_bytes(source)
+          activity.write_text(java, encoding='utf-8')
+
+          ns = 'http://schemas.android.com/apk/res/android'
+          ET.register_namespace('android', ns)
+          android = lambda name: '{'+ns+'}'+name
+          manifest = root / 'AndroidManifest.xml'
+          doc = ET.parse(manifest)
+          node = doc.getroot()
+          app = node.find('application')
+          if app is None:
+              raise SystemExit('Android application manifest is missing')
+          permissions = {p.get(android('name')) for p in node.findall('uses-permission')}
+          for name in ('INTERNET','ACCESS_COARSE_LOCATION','ACCESS_FINE_LOCATION'):
+              name = 'android.permission.' + name
+              if name not in permissions:
+                  node.insert(0, ET.Element('uses-permission', {android('name'):name}))
+          old_theme = app.get(android('theme')) or '@android:style/Theme.Material.Light.NoActionBar'
+          if old_theme == '@style/HisabRoyalLaunch':
+              old_theme = '@android:style/Theme.Material.Light.NoActionBar'
+          if not re.fullmatch(r'@(?:android:)?style/[A-Za-z0-9_.]+', old_theme):
+              raise SystemExit('Unexpected existing launcher theme')
+          app.set(android('theme'), '@style/HisabRoyalLaunch')
+          app.set(android('icon'), '@drawable/hisab_royal_launcher')
+          app.set(android('roundIcon'), '@drawable/hisab_royal_launcher')
+          doc.write(manifest,encoding='utf-8',xml_declaration=True)
+          res = root / 'res'
+          drawable = res / 'drawable'
+          drawable.mkdir(parents=True,exist_ok=True)
+          icon = Path('dist/assets/icon-512.png')
+          if not icon.is_file() or not icon.read_bytes().startswith(b'\x89PNG\r\n\x1a\n'):
+              raise SystemExit('Royal launcher icon is missing')
+          shutil.copyfile(icon, drawable / 'hisab_royal_launcher.png')
+          values = res / 'values'
+          values.mkdir(parents=True,exist_ok=True)
+          (values / 'hisab_royal_launch.xml').write_text(
+              '<resources><style name="HisabRoyalBase" parent="'+old_theme+'">'
+              '<item name="android:windowBackground">#07152B</item>'
+              '<item name="android:windowLightStatusBar">false</item></style>'
+              '<style name="HisabRoyalLaunch" parent="HisabRoyalBase"/></resources>',
+              encoding='utf-8')
+          values31 = res / 'values-v31'
+          values31.mkdir(parents=True,exist_ok=True)
+          (values31 / 'hisab_royal_launch.xml').write_text(
+              '<resources><style name="HisabRoyalLaunch" parent="HisabRoyalBase">'
+              '<item name="android:windowSplashScreenBackground">#07152B</item>'
+              '<item name="android:windowSplashScreenAnimatedIcon">@drawable/hisab_royal_launcher</item>'
+              '</style></resources>',encoding='utf-8')
+          print('Installed Royal foreground location and launcher appearance after the prayer overlay.')
+          PYROYAL
       - name: Bundle offline CC0 adhan recording (verify license source)
         shell: bash
         run: |
@@ -226,7 +297,6 @@ jobs:
           target.write_bytes(data)
           print('Bundled checked CC0 Adhan audio for offline playback:',len(data),'bytes')
           PYADHAN
-
       - name: Install Java 17
         uses: actions/setup-java@v6
         with:
@@ -240,12 +310,10 @@ jobs:
 
       - name: Install Android SDK 35
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
-
       - name: Install Gradle 8.11.1
         uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.11.1'
-
       - name: Build Android APK
         shell: bash
         env:
@@ -272,7 +340,6 @@ jobs:
           cp android/app/build/outputs/apk/release/app-release.apk apk-output/Hisab-Pro-SIGNED.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --print-certs apk-output/Hisab-Pro-SIGNED.apk
           echo 'Signed release APK created. Use the SAME permanent signing keystore for all future upgrades.' >> "$GITHUB_STEP_SUMMARY"
-
       - name: Downloadable APK (Actions > run > Artifacts)
         uses: actions/upload-artifact@v4
         with:
@@ -280,7 +347,6 @@ jobs:
           path: apk-output/*.apk
           if-no-files-found: error
           retention-days: 30
-
   publish_site:
     name: Publish website to GitHub Pages
     if: inputs.build_mode != 'apk_only'
@@ -299,7 +365,6 @@ jobs:
         with:
           name: hisab-pro-built-web
           path: dist/
-
       - name: Prepare GitHub Pages
         uses: actions/configure-pages@v5
 
@@ -311,7 +376,6 @@ jobs:
       - name: Publish website
         id: deployment
         uses: actions/deploy-pages@v4
-
   save_and_clear_update_zips:
     name: Keep new features and remove processed Update ZIPs
     # Do not touch uploads if APK build or website deployment failed.
@@ -326,13 +390,11 @@ jobs:
         uses: actions/checkout@v6
         with:
           fetch-depth: 0
-
       - name: Get the successfully built app snapshot
         uses: actions/download-artifact@v4
         with:
           name: hisab-pro-built-web
           path: dist/
-
       - name: Save built app source and delete old and new ZIPs
         shell: bash
         env:
@@ -345,14 +407,12 @@ jobs:
           import shutil
           import subprocess
           from pathlib import Path, PurePosixPath
-
           repo = Path.cwd()
           built = repo / 'dist'
           if not (built / 'index.html').is_file():
               raise SystemExit('Missing built website. Refusing ZIP cleanup.')
           if os.environ.get('GH_BRANCH') != 'main':
               raise SystemExit('Select main for Manual Run. ZIP cleanup is limited to main.')
-
           # Only previously validated web assets are persisted; never overwrite
           # workflow, Java, Gradle, scripts or signing secrets.
           valid_ext = {'.html', '.htm', '.js', '.mjs', '.css', '.json',
@@ -380,7 +440,6 @@ jobs:
               dst.parent.mkdir(parents=True, exist_ok=True)
               shutil.copy2(src, dst)
               copied.append(rel.as_posix())
-
           # Remove ONLY obsolete root copies once their verified replacements
           # are present inside assets/modules/.  Leave every other file alone.
           legacy_removed = []
@@ -389,7 +448,6 @@ jobs:
                   re.fullmatch(r'v[0-9]+[a-z0-9_-]*\.(?:css|js)', old.name) and
                   (repo / 'assets' / 'modules' / old.name).is_file()):
                   legacy_removed.append(old.name)
-
           manifest = repo / '.hisab-persisted-assets.json'
           manifest.write_text(json.dumps({'files': copied}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
           removed = []
@@ -401,7 +459,6 @@ jobs:
                   continue
               removed.append(src.relative_to(repo).as_posix())
               src.unlink()
-
           def git(*args):
               subprocess.run(['git', *args], cwd=repo, check=True)
           git('config', 'user.name', 'github-actions[bot]')
