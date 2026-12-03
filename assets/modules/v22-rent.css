@@ -19,3 +19,24 @@
 .hp20-rent-split-preview li strong{white-space:nowrap}
 .hp20-rent-split .hp20-rent-split-ok{font-weight:800}
 .hp20-rent button[data-rent-split-save]:disabled{opacity:.55;cursor:not-allowed}
+
+/* 019: do not hide due behind overpayment; make month and common actions readable on small phones. */
+.hp20-rent .hp20-rent-overview,.hp20-rent .hp20-rent-person{min-width:0}
+.hp20-rent .hp20-rent-month{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+.hp20-rent .hp20-rent-month strong{text-align:center;min-width:0;overflow-wrap:anywhere}
+.hp20-rent .hp20-rent-month button{display:grid;place-items:center;width:44px;height:44px;padding:0;font-size:24px;font-weight:700;line-height:1}
+.hp20-rent .hp20-rent-main-actions,.hp20-rent .hp20-rent-member-actions,.hp20-rent .hp20-rent-statement-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:8px}
+.hp20-screen .hp20-rent :is(.hp20-rent-main-actions,.hp20-rent-member-actions,.hp20-rent-statement-actions) button{min-width:0;min-height:44px;padding:7px 8px;line-height:1.25;white-space:normal;overflow-wrap:anywhere}
+.hp20-rent .hp20-rent-person-head>div{min-width:0;overflow-wrap:anywhere}
+.hp20-rent .hp20-rent-balances{grid-template-columns:repeat(3,minmax(0,1fr));margin:9px 0;gap:6px}
+.hp20-rent .hp20-rent-balances>div{padding:6px;min-width:0}
+.hp20-rent :is(.hp20-rent-balances dd,.hp20-rent-stat strong,.hp20-rent-credit-line strong){font-variant-numeric:tabular-nums;overflow-wrap:anywhere;line-height:1.25}
+.hp20-rent .hp20-rent-balances dt,.hp20-rent .hp20-rent-balances dd{font-size:clamp(11px,3.4vw,15px)}
+.hp20-rent .hp20-rent-stat span{overflow-wrap:anywhere}
+.hp20-rent .hp20-rent-paid-value :is(dd,strong){color:var(--h20-good,var(--h20-ink))}
+.hp20-rent .hp20-rent-due-value :is(dd,strong){color:var(--h20-bad,var(--h20-ink))}
+.hp20-rent .hp20-rent-credit-line,.hp20-rent .hp20-rent-arrears{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;padding:7px 9px;border:1px solid var(--h20-edge);border-radius:8px;line-height:1.3;overflow-wrap:anywhere}
+.hp20-rent .hp20-rent-credit-line{color:var(--h20-good,var(--h20-ink));margin:3px 0 8px}
+.hp20-rent .hp20-rent-arrears{background:transparent;color:var(--h20-muted)}
+.hp20-rent .hp20-rent-statement{display:grid;min-width:0;gap:8px}
+.hp20-rent .hp20-rent-statement :is(textarea,p,h3){margin:0}

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hisab-pro-v2.2-018-quick';
+const CACHE_NAME = 'hisab-pro-v2.2.1-019-print';
 const MODULES = ['11','12','121','122','13','131','132','14','15','16','17','18'];
 const FILES = [
   './','./index.html','./styles.css','./app.js','./manifest.webmanifest',
@@ -8,6 +8,7 @@ const FILES = [
   './assets/modules/v20-hub.js','./assets/modules/v20-rent.js','./assets/modules/v20-planner.js','./assets/modules/v20-reports.js','./assets/modules/v20-backup.js','./assets/modules/v20-prayer-renew.js','./assets/modules/v20-locale.js','./assets/modules/v20-hub.css','./assets/modules/reports-v20.css',
   './assets/modules/v21-polish.js','./assets/modules/v21-attendance.js','./assets/modules/v21-dashboard.js','./assets/modules/v21-alarms.js','./assets/modules/v21-polish.css','./assets/modules/v21-dashboard.css',
   './assets/modules/v22-alarm.css','./assets/modules/v23-quick.css','./assets/modules/v22-rent.css','./assets/modules/v22-mobile.css','./assets/modules/v23-quick.js','./assets/modules/v22-mobile.js',
+  './assets/modules/v24-alerts.css','./assets/modules/v24-notes.css','./assets/modules/v24-print.css','./assets/modules/v24-polish.css','./assets/modules/v24-alerts.js','./assets/modules/v24-notes.js','./assets/modules/v24-print.js',
   ...MODULES.flatMap(n=>['./assets/modules/v'+n+'.js','./assets/modules/v'+n+'.css'])
 ];
 self.addEventListener('install',event=>{

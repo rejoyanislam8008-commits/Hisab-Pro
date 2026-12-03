@@ -1,0 +1,131 @@
+/* Hisab Pro v2.2.1 · Update 019: settings release notes, independent of financial data. */
+(() => {
+  'use strict';
+  const api=window.HisabProAPI, hook=window.HisabProV17;
+  if(!api||!hook)return;
+  const NEW='v2.2.1', PREVIOUS='v2.2';
+  const t=(bn,en)=>window.HisabLanguage14?.t?.(bn,en)??(document.documentElement.lang==='en'?en:bn);
+  const canonical=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();
+  const labels=(...strings)=>new Set(strings.map(canonical));
+  const v11Heading=labels('v1.1 আপডেট তথ্য','v1.1 update information');
+  const v12Heading=labels('Hisab Pro v1.3');
+  const installHeading=labels('অ্যাপ ইনস্টল করুন','Install app');
+  const isInstallNote=(s)=>{
+    const copy=canonical(s);
+    return copy.startsWith('hisab pro v1.1 · github pages pwa · ')||
+      copy==='hisab pro · github pages pwa · view and enter records offline.';
+  };
+  const update019=[
+    ['ব্যক্তিগত অ্যালার্ম','Personal alarms','পরের অ্যালার্মের জন্য ছোট লাল কাউন্টডাউন ও বোঝার মতো নোটিফিকেশন অবস্থা।','A compact red countdown for the next alarm and clearer notification status.'],
+    ['প্রিন্ট প্রিভিউ','Print preview','গুরুত্বপূর্ণ হিসাবের স্ক্রিন থেকে প্রিন্টের আগে দেখে নিন।','Preview selected financial screens before printing.'],
+    ['সহজ নেভিগেশন','Cleaner navigation','হেডারে তিনটি আইকন এবং মেসের হিসাবের লেআউট আরও পরিষ্কার।','A three-icon header and a clearer shared-rent layout.'],
+    ['গোপনীয়তা','Privacy','অ্যাপ লক ও স্ক্রিন ক্যাপচার সেটিংস নতুনভাবে সাজানো।','A redesigned app lock and screen capture settings screen.'],
+  ];
+  const update018=[
+    ['দ্রুত হিসাব','Quick Hisab','খরচ, আয় ও অন্যান্য কাজ দ্রুত লিখে রাখার শর্টকাট।','Shortcuts for recording expenses, income and other entries.'],
+    ['হোম সাজানো','Customize Home','হোমে কী দেখবেন তা বাছাই করুন; অগ্রাধিকার টুলস কাছে রাখুন।','Choose which sections to show and keep priority tools close.'],
+    ['মেসের হিসাব','Shared rent','মেসের মাসভিত্তিক হিসাব ও ব্যবহারে উন্নতি।','Improvements to month-by-month shared rent and its controls.'],
+    ['অ্যালার্ম ও গোপনীয়তা','Alarms & privacy','Android-এ নতুন ব্যক্তিগত অ্যালার্ম টোন এবং ঐচ্ছিক স্ক্রিন ক্যাপচার সুরক্ষা।','New personal alarm tones and optional screen capture protection on Android.'],
+    ['ওয়েলকাম স্ক্রিন','Welcome screen','নতুন বাংলা-ইংরেজি স্বাগত স্ক্রিন, আলাদা অপেক্ষা ছাড়াই।','A new Bengali/English welcome screen without an artificial wait.'],
+  ];
+  function el(name,cls,text){
+    const node=document.createElement(name);
+    if(cls)node.className=cls;
+    if(text!==undefined)node.textContent=text;
+    return node;
+  }
+  function list(items){
+    const ul=el('ul','hp24-notes-list');
+    for(const [bn,en,bnBody,enBody] of items){
+      const item=el('li','hp24-notes-item');
+      item.append(el('strong','',t(bn,en)),el('p','',t(bnBody,enBody)));
+      ul.append(item);
+    }
+    return ul;
+  }
+  function currentBlock(){
+    const root=el('section','hp24-notes');
+    root.dataset.hisab15='';root.dataset.hp24Notes='';
+    root.setAttribute('aria-labelledby','hp24-notes-title');
+    const header=el('div','hp24-notes-head');
+    const titles=el('div','hp24-notes-titles');
+    const caption=el('span','hp24-notes-kicker',t('আপডেট তথ্য','Release notes'));
+    const title=el('h2','hp24-notes-title','Hisab Pro '+NEW);title.id='hp24-notes-title';
+    titles.append(caption,title);
+    const badge=el('span','hp24-notes-badge',t('বর্তমান · 019','Current · 019'));
+    header.append(titles,badge);
+    const content=el('div','hp24-notes-current');
+    content.append(el('h3','',t('Update 019-এ যা বদলেছে','What changed in Update 019')),list(update019));
+    root.append(header,content);
+    return root;
+  }
+  function legacyNotes(main){
+    // These are exact, known static version cards from legacy v11 and v12.
+    // Do not move historical shortcuts, other v11 panels, or settings/backup forms.
+    const v11=[...main.querySelectorAll('section.v11-panel')].filter(n=>v11Heading.has(canonical(n.querySelector('.v11-panel-head h2')?.textContent)));
+    const v12=[...main.querySelectorAll('.v12-extra')].filter(n=>v12Heading.has(canonical(n.querySelector('.v12-card-head h2')?.textContent)));
+    return [...v12,...v11];
+  }
+  function installNotes(main){
+    const out=[];
+    for(const old of main.querySelectorAll('.panel .card-note')){
+      if(!isInstallNote(old.textContent))continue;
+      const panel=old.closest('.panel');
+      if(!panel?.querySelector('[data-action="install-app"]')||!installHeading.has(canonical(panel.querySelector('.panel-title')?.textContent)))continue;
+      const note=el('p','card-note',t('Hisab Pro · অফলাইনেও হিসাব দেখা ও লেখা যায়।','Hisab Pro · View and enter records offline.'));
+      note.dataset.hisab15='';
+      old.replaceWith(note);
+      out.push(old);
+    }
+    return out;
+  }
+  function clarifyLegacyShortcuts(main){
+    for(const panel of main.querySelectorAll('.v12-tools-panel')){
+      const heading=panel.querySelector('.v12-card-head h2');
+      if(!heading||!v12Heading.has(canonical(heading.textContent))||
+        !panel.querySelector('[data-v12nav="wallets"]')||!panel.querySelector('[data-v12nav="market"]'))continue;
+      heading.textContent=t('অফলাইন হিসাবের টুলস','Offline finance tools');
+    }
+  }
+  let historyOpen=false;
+  function archive(legacy){
+    const details=el('details','hp24-notes-history');
+    details.open=historyOpen;
+    details.addEventListener('toggle',()=>{if(details.isConnected)historyOpen=details.open;});
+    details.append(el('summary','',t('আগের আপডেটগুলো','Earlier releases')));
+    const body=el('div','hp24-notes-history-body');
+    const previous=el('article','hp24-notes-previous');
+    previous.append(el('h3','','Update 018 · Hisab Pro '+PREVIOUS),list(update018));
+    body.append(previous);
+    if(legacy.length){
+      const legacyBlock=el('div','hp24-notes-archive');
+      legacyBlock.append(el('h3','',t('পুরোনো সংস্করণের নোট','Legacy version notes')));
+      // Move the already-rendered entries (do not scrape, regenerate, or delete them).
+      legacyBlock.append(...legacy);
+      body.append(legacyBlock);
+    }
+    details.append(body);
+    return details;
+  }
+  function paint(){
+    const main=document.getElementById('app-main');
+    if(api.ui()?.view!=='settings'||!main||main.querySelector('[data-hp20-screen],[data-hp24-notes]'))return;
+    const current=currentBlock();
+    const legacy=legacyNotes(main);
+    const retiredInstall=installNotes(main);
+    clarifyLegacyShortcuts(main);
+    // Keep the existing language selector at the top of Settings. Release notes
+    // always precede the archived entries, which are closed on the first visit.
+    const actionPanel=Array.from(main.querySelectorAll('[data-hp20-entry]')).find(node=>node.querySelector('[data-hp20-open="privacy"]'));
+    const anchor=actionPanel||main.querySelector('.hp19-language')||main.querySelector('.page-heading');
+    if(anchor)anchor.after(current);else main.prepend(current);
+    current.append(archive([...legacy,...retiredInstall]));
+  }
+  const before=hook.onRender;
+  hook.onRender=function(...args){
+    const result=before?.apply(this,args);
+    paint();
+    return result;
+  };
+  paint();
+})();

@@ -1,0 +1,80 @@
+/* Update 019: visible action hierarchy and clean header controls. */
+html.hp18{--hp24-sun:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.65%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%224%22%2F%3E%3Cpath%20d%3D%22M12%202.5v2m0%2015v2M2.5%2012h2m15%200h2M5.3%205.3l1.4%201.4m10.6%2010.6%201.4%201.4m0-13.4-1.4%201.4M6.7%2017.3l-1.4%201.4%22%2F%3E%3C%2Fsvg%3E");--hp24-moon:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.65%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2013a9%209%200%200%201-10%208.5A9%209%200%200%201%203%2012a9%209%200%200%201%207.2-8.8%206.8%206.8%200%200%200%2010.8%209.8Z%22%2F%3E%3Cpath%20d%3D%22M17.5%203.5v4m-2-2h4%22%2F%3E%3C%2Fsvg%3E");--hp24-bell:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.65%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M18%208.8a6%206%200%200%200-12%200c0%206-2.1%206.7-2.1%208.2h16.2C20.1%2015.5%2018%2014.8%2018%208.8Z%22%2F%3E%3Cpath%20d%3D%22M9.8%2020.2a2.5%202.5%200%200%200%204.4%200%22%2F%3E%3C%2Fsvg%3E");--hp24-gear:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%221.65%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M10%203.2h4l.55%202.15%201.5.85%202.14-.6%202%203.45-1.56%201.55v1.8l1.56%201.55-2%203.45-2.14-.6-1.5.85L14%2020.8h-4l-.55-2.15-1.5-.85-2.14.6-2-3.45%201.56-1.55v-1.8L3.8%209.05l2-3.45%202.14.6%201.5-.85L10%203.2Z%22%2F%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%223.1%22%2F%3E%3C%2Fsvg%3E");}
+html.hp18.hp17-ready header.topbar > .top-actions > button:is([data-hp18-theme-toggle],[data-action="notifications"],[data-nav="settings"]) {
+  background:transparent!important;
+  border:0!important;
+  border-radius:9px!important;
+  box-shadow:none!important;
+  color:var(--ink)!important;
+  width:44px!important;
+  min-width:44px!important;
+  min-height:44px!important;
+  padding:0!important;
+  flex:0 0 44px;
+  isolation:isolate;
+  -webkit-tap-highlight-color:transparent;
+}
+html.hp18.hp17-ready header.topbar > .top-actions > button:is([data-hp18-theme-toggle],[data-action="notifications"],[data-nav="settings"]):is(:active,:focus-visible) {
+  color:var(--accent)!important;
+}
+html.hp18.hp17-ready header.topbar > .top-actions > button:is([data-hp18-theme-toggle],[data-action="notifications"],[data-nav="settings"]):not(:focus-visible) {
+  outline:0!important;
+}
+html.hp18.hp17-ready header.topbar > .top-actions > button:is([data-hp18-theme-toggle],[data-action="notifications"],[data-nav="settings"])::before {
+  content:none!important;
+}
+html.hp18.hp17-ready header.topbar .brand {flex:0 1 auto}
+html.hp18.hp17-ready header.topbar .top-actions {gap:1px!important}
+html.hp18.hp17-ready header.topbar .top-actions .notification-badge {
+  top:3px!important;inset-inline-end:0!important;
+  min-width:15px;min-height:15px;box-shadow:0 0 0 2px var(--canvas);
+  border-radius:12px;font-variant-numeric:tabular-nums;z-index:1;
+}
+@supports ((-webkit-mask-image:linear-gradient(#000,#000)) or (mask-image:linear-gradient(#000,#000))) {
+  html.hp18.hp17-ready header.topbar .top-actions > button[data-hp18-theme-toggle] {--hp24-icon:var(--hp24-sun)}
+  html.hp18.hp17-ready[data-hp18-theme="royal"] header.topbar .top-actions > button[data-hp18-theme-toggle] {--hp24-icon:var(--hp24-moon)}
+  html.hp18.hp17-ready header.topbar .top-actions > button[data-action="notifications"] {--hp24-icon:var(--hp24-bell)}
+  html.hp18.hp17-ready header.topbar .top-actions > button[data-nav="settings"] {--hp24-icon:var(--hp24-gear)}
+  html.hp18.hp17-ready header.topbar > .top-actions > button:is([data-hp18-theme-toggle],[data-action="notifications"],[data-nav="settings"]) > :is(svg,#notification-icon,#settings-icon) {
+    display:none!important;
+  }
+  html.hp18.hp17-ready header.topbar > .top-actions > button:is([data-hp18-theme-toggle],[data-action="notifications"],[data-nav="settings"])::after {
+    content:""!important;
+    display:block!important;
+    width:24px;height:24px;
+    position:absolute;inset:0;margin:auto;
+    background:currentColor!important;
+    -webkit-mask:var(--hp24-icon) center/contain no-repeat;
+    mask:var(--hp24-icon) center/contain no-repeat;
+    pointer-events:none;
+  }
+}
+/* Keep the legacy finance buttons responsive without replacing individual flows. */
+html.hp18.hp17-ready :is(#app-main,#modal-root)
+ :is(button.primary-btn,button.secondary-btn,button.danger-btn,.hp20-screen button.hp20-btn,.hp20-screen button.hp20-primary,.hp20-screen button.hp20-secondary,.hp20-screen button.hp20-danger) {
+  min-block-size:44px;border-radius:12px;line-height:1.38;white-space:normal;
+  overflow-wrap:anywhere;max-inline-size:100%;font-weight:750;
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root) :is(button.primary-btn,.hp20-screen button.hp20-primary) {
+  color:var(--paper)!important;background:var(--accent)!important;border:1px solid var(--accent)!important;
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root) :is(button.secondary-btn,.hp20-screen button.hp20-secondary) {
+  color:var(--ink)!important;background:var(--panel)!important;border:1px solid var(--outline)!important;
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root) :is(button.danger-btn,.hp20-screen button.hp20-danger) {
+  color:var(--neg)!important;background:var(--paper)!important;border:1px solid var(--outline)!important;
+}
+html.hp18.hp17-ready :is(#app-main,#modal-root)
+ :is(button.primary-btn,button.secondary-btn,button.danger-btn,.hp20-screen button.hp20-primary,.hp20-screen button.hp20-secondary,.hp20-screen button.hp20-danger):not(:disabled):active {
+  filter:brightness(.92);
+}
+html.hp18.hp17-ready #app-main .hp20-card > .hp20-note:empty{display:none}
+html.hp18.hp17-ready #app-main .hp20-screen .hp20-actions {align-items:stretch}
+html.hp18.hp17-ready #app-main .hp20-screen .hp20-screen-head {gap:8px}
+@media(max-width:360px){
+  html.hp18.hp17-ready header.topbar .brand-logo {width:36px;height:36px}
+  html.hp18.hp17-ready header.topbar .brand-tagline {font-size:9px}
+}
+@media print{
+  .app-shell > .topbar,.bottom-nav {display:none!important}
+}

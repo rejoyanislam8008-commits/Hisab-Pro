@@ -1,4 +1,4 @@
-/* Update 018: live countdowns and offline tones for Android personal alarms. */
+/* Update 019: compact red countdowns and offline tones for Android personal alarms. */
 (() => {
   'use strict';
   const hub=window.Hisab15;
@@ -99,7 +99,8 @@
       return '<div class="hp22-alarm-timer" data-alarm18-count="'+scope+'"'+(data?' data-when="'+esc(String(data))+'"':'')+'>'
         +'<span class="hp22-alarm-timer-title">'+esc(title)+'</span>'
         +'<div class="hp22-alarm-digits" role="timer" aria-label="'+esc(title)+'">'+labelsClock.map((word,i)=>
-          '<div class="hp22-alarm-unit hp22-alarm-unit-'+i+'"><b data-alarm18-digit="'+i+'">—</b><span>'+esc(word)+'</span></div>').join('')+'</div>'
+          '<span class="hp22-alarm-unit hp22-alarm-unit-'+i+'"'+(i===0?' data-alarm19-days hidden':'')+'>'
+          +'<b data-alarm18-digit="'+i+'">—</b> <span class="hp22-alarm-unit-label">'+esc(word)+'</span></span>').join('')+'</div>'
         +'<small data-alarm18-timer-hint hidden></small></div>';
     };
     function tick(){
@@ -111,7 +112,9 @@
         const target=inForm&&form?civilTarget(form.elements.date.value,form.elements.time.value):
           typeof item.dataset.when==='string'?Number(item.dataset.when):null;
         const parts=remaining(target,now);
-        const ordinary=typeof target==='number'&&target>0;
+        const ordinary=Number.isFinite(target)&&target>0;
+        const dayGroup=item.querySelector('[data-alarm19-days]');
+        if(dayGroup)dayGroup.hidden=!(parts?.[0]>0);
         const hint=item.querySelector('[data-alarm18-timer-hint]');
         const label=inForm?(!ordinary?t('সঠিক তারিখ ও সময় বেছে নিন।','Choose a valid date and time.'):
           !parts?t('ভবিষ্যতের সময় বেছে নিন।','Choose a future time.'):
@@ -120,7 +123,8 @@
         if(hint.textContent!==label)hint.textContent=label;
         hint.hidden=!label;
         for(const num of item.querySelectorAll('[data-alarm18-digit]')){
-          const text=parts?formatCount.format(parts[Number(num.dataset.alarm18Digit)]):'—';
+          const unit=Number(num.dataset.alarm18Digit);
+          const text=parts?formatCount.format(parts[unit]):ordinary?formatCount.format(0):'—';
           if(num.textContent!==text)num.textContent=text;
         }
       }
@@ -188,12 +192,14 @@
           +'<div class="hp20-actions hp22-alarm-audio">'+button(t('টোন শুনুন','Preview tone'),'data-alarm18-preview')
           +button(t('শোনা বন্ধ','Stop preview'),'data-alarm18-stop-preview')+'</div><p class="hp20-note hp22-alarm-audio" role="status" data-alarm18-preview-status>'+esc(previewText)+'</p>':
           '<p class="hp20-note">'+t('নতুন টোন পেতে Update 018-এর Android APK ইনস্টল করুন।','Install the Update 018 Android APK for the bundled tones.')+'</p>')
-        +'<div class="hp20-actions"><button type="submit">'+t('অ্যালার্ম সেভ','Save alarm')+'</button>'
+        +'<div class="hp20-actions hp22-alarm-submit"><button type="submit" class="hp20-primary hp22-alarm-save">'+t('অ্যালার্ম সেভ','Save alarm')+'</button>'
         +(editing?button(t('বাতিল','Cancel'),'data-alarm16-cancel'):'')+'</div>'
-        +'<p role="status" aria-live="polite" class="hp20-note">'+esc(feedback)+'</p></form></section>'
+        +'<p role="status" aria-live="polite" class="hp20-note hp22-alarm-feedback">'+esc(feedback)+'</p></form></section>'
         +'<section class="hp20-card"><h2>'+t('সেভ করা অ্যালার্ম','Saved alarms')+'</h2>'
-        +(rows.length?rows.map(a=>'<article class="hp20-card hp22-alarm-row"><strong>'+esc(a.title)+'</strong><p>'+esc(formatDate(a.date,a.time))+' · '+esc(s[a.status]||s.paused)
-          +(toneReady?' · '+esc(names[toneKey(a.tone)]):'')+'</p>'
+        +(rows.length?rows.map(a=>'<article class="hp20-card hp22-alarm-row"><strong>'+esc(a.title)+'</strong><p class="hp22-alarm-meta">'
+          +'<span class="hp22-alarm-date">'+esc(formatDate(a.date,a.time))+'</span> · '
+          +'<span class="hp22-alarm-status">'+esc(s[a.status]||s.paused)+'</span>'
+          +(toneReady?' · <span class="hp22-alarm-tone">'+esc(names[toneKey(a.tone)])+'</span>':'')+'</p>'
           +(a.status==='scheduled'&&a.enabled?clock('card',Number(a.when)||civilTarget(a.date,a.time)):'')
           +'<div class="hp20-actions">'+button(t('বদলান','Edit'),'data-alarm16-edit="'+esc(a.id)+'"')
           +(a.enabled?button(t('বন্ধ করুন','Turn off'),'data-alarm16-pause="'+esc(a.id)+'"'):'')

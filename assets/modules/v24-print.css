@@ -1,0 +1,39 @@
+/* 019 · In-context print preview and browser printer fallback. */
+#app-main .hp24-print-action{box-sizing:border-box;display:block;min-height:44px;margin:0 0 10px auto;padding:7px 13px;border:1px solid var(--outline,#cbb397);border-radius:12px;background:var(--paper,#fff8ee);color:var(--accent,#805014);font-size:12px;font-weight:850;letter-spacing:.01em}
+#app-main .hp24-print-action:focus-visible,.hp24-dialog button:focus-visible{outline:2px solid var(--accent,#805014);outline-offset:2px}
+.hp24-dialog{box-sizing:border-box;width:min(100% - 20px,720px);max-width:none;max-height:88vh;max-height:88dvh;padding:0;border:1px solid var(--outline,#cbb397);border-radius:18px;background:var(--paper,#fff8ee);color:var(--ink,#251c15);box-shadow:0 25px 70px #0006;z-index:2147481000}
+.hp24-dialog:not([open]){display:none}
+.hp24-dialog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.hp24-dialog::backdrop{background:#000a}
+.hp24-dialog .hp24-preview-head{padding:12px 14px;border-bottom:1px solid var(--outline,#cbb397);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.hp24-dialog .hp24-preview-head h2{margin:0;font-size:clamp(14px,4vw,18px)}
+.hp24-dialog .hp24-preview-actions{display:flex;gap:7px;flex-wrap:wrap}
+.hp24-dialog .hp24-preview-actions button{min-height:43px;color:var(--ink,#251c15);background:var(--panel,#f4e7d5);border:1px solid var(--outline,#cbb397);border-radius:10px;padding:6px 9px;font-weight:800}
+.hp24-dialog .hp24-preview-actions button[data-hp24-commit]{background:var(--accent,#805014);color:var(--paper,#fff8ee)}
+.hp24-dialog .hp24-preview-scroll{min-height:0;overflow:auto;overscroll-behavior:contain;padding:13px}
+.hp24-dialog .hp24-preview-hint{margin:0 0 10px;color:var(--muted,#584737);font-size:12px}
+.hp24-dialog .hp24-sheet{color:#263529;background:#fff;border:1px solid #afc0b6;border-radius:6px;padding:12px;font:13px/1.42 system-ui,sans-serif;box-sizing:border-box}
+.hp24-dialog .hp24-sheet-head{border-bottom:1px solid #285b40;padding-bottom:8px;margin-bottom:12px}
+.hp24-dialog .hp24-sheet-head p{margin:0;color:#285b40;font-size:10px;font-weight:850;letter-spacing:.12em}
+.hp24-dialog .hp24-sheet h1{font-size:clamp(17px,5vw,24px);overflow-wrap:anywhere;margin:4px 0}
+.hp24-dialog .hp24-context{list-style:none;color:#41564a;margin:6px 0 0;padding:0}
+.hp24-dialog .hp24-sheet section{margin-bottom:12px}
+.hp24-dialog .hp24-sheet h2{font-size:14px;margin:6px 0;break-after:avoid}
+.hp24-dialog .hp24-sheet table{width:100%;border-collapse:collapse;table-layout:fixed;text-align:start;font-size:clamp(8px,2.6vw,12px)}
+.hp24-dialog .hp24-sheet thead{display:table-header-group}
+.hp24-dialog .hp24-sheet th,.hp24-dialog .hp24-sheet td{padding:4px 5px;vertical-align:top;border:1px solid #afc0b6;overflow-wrap:anywhere}
+.hp24-dialog .hp24-sheet th{background:#ebf3ed;color:#23472f}
+.hp24-dialog .hp24-sheet footer{font-size:11px;color:#41564a;border-top:1px solid #afc0b6;padding-top:7px}
+@media print{
+  @page{size:A4;margin:14mm}
+  body.hp24-printing{background:#fff!important;color:#263529!important;margin:0!important;min-height:0!important;overflow:visible!important}
+  body.hp24-printing > :not(.hp24-dialog){display:none!important}
+  body.hp24-printing .hp24-dialog[open]{display:block!important;position:static!important;inset:auto!important;overflow:visible!important;width:auto!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:white!important;color:#263529!important;box-shadow:none!important}
+  body.hp24-printing .hp24-dialog::backdrop{display:none!important}
+  body.hp24-printing .hp24-dialog .hp24-preview-head,body.hp24-printing .hp24-dialog .hp24-preview-hint{display:none!important}
+  body.hp24-printing .hp24-dialog .hp24-preview-scroll{overflow:visible!important;padding:0!important}
+  body.hp24-printing .hp24-dialog .hp24-sheet{padding:0;border:none;border-radius:0;font-size:11pt}
+  body.hp24-printing .hp24-dialog .hp24-sheet-head{break-inside:avoid}
+  body.hp24-printing .hp24-dialog .hp24-sheet table{font-size:9.5pt}
+  body.hp24-printing .hp24-dialog .hp24-sheet tr{break-inside:avoid;page-break-inside:avoid}
+}

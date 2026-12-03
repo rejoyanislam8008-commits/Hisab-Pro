@@ -61,7 +61,7 @@ function links(ids){
 function featureList(type){
  const compact=type==='home';
  const node=document.createElement('section');node.className='hp20-entry hp20-'+type;node.dataset.hp20Entry='';node.dataset.hisab15='';
- node.innerHTML='<div class="hp20-entry-head"><div><span class="hp20-kicker">HISAB PRO · 018</span><h2>'+t('নতুন হিসাবের টুল','New money tools')+'</h2></div>'+(compact?'<button class="hp20-link" type="button" data-hp20-open="all">'+t('সব দেখুন','View all')+' ›</button>':'')+'</div><div class="hp20-tiles'+(compact?'':' hp20-menu-grid')+'">'+links(compact?(window.HisabDashboard16?.priority?.(ids())??ids().slice(0,3)):(window.HisabDashboard16?.orderTools?.(ids())??ids()))+'</div>';
+ node.innerHTML='<div class="hp20-entry-head"><div><span class="hp20-kicker">HISAB PRO · 019</span><h2>'+t('নতুন হিসাবের টুল','New money tools')+'</h2></div>'+(compact?'<button class="hp20-link" type="button" data-hp20-open="all">'+t('সব দেখুন','View all')+' ›</button>':'')+'</div><div class="hp20-tiles'+(compact?'':' hp20-menu-grid')+'">'+links(compact?(window.HisabDashboard16?.priority?.(ids())??ids().slice(0,3)):(window.HisabDashboard16?.orderTools?.(ids())??ids()))+'</div>';
  return node;
 }
 function paint(){
@@ -85,7 +85,7 @@ function paint(){
  contextId=route;
  if(!validMonth(month))month=today().slice(0,7);
  const noMonth=route==='all'||f?.noMonth;
- main.innerHTML='<section class="hp20-screen" data-hisab15 data-hp20-screen data-hp20-feature="'+esc(route)+'"><button type="button" class="hp20-back" data-hp20-back>‹ '+t('ফিরে যান','Back')+'</button><div class="hp20-screen-head"><div><span class="hp20-kicker">HISAB PRO · 018</span><h1 class="hp20-title" tabindex="-1">'+esc(f?t(...f.title):t('নতুন হিসাবের টুল','New money tools'))+'</h1>'+(f?.summary?'<p>'+esc(t(...f.summary))+'</p>':'')+'</div><span class="hp20-feature-icon">'+icon(route)+'</span></div>'+
+ main.innerHTML='<section class="hp20-screen" data-hisab15 data-hp20-screen data-hp20-feature="'+esc(route)+'"><button type="button" class="hp20-back" data-hp20-back>‹ '+t('ফিরে যান','Back')+'</button><div class="hp20-screen-head"><div><span class="hp20-kicker">HISAB PRO · 019</span><h1 class="hp20-title" tabindex="-1">'+esc(f?t(...f.title):t('নতুন হিসাবের টুল','New money tools'))+'</h1>'+(f?.summary?'<p>'+esc(t(...f.summary))+'</p>':'')+'</div><span class="hp20-feature-icon">'+icon(route)+'</span></div>'+
  (!noMonth?'<div class="hp20-month"><button type="button" data-hp20-month="-1" aria-label="'+t('আগের মাস','Previous month')+'">‹</button><strong>'+esc(monthTitle(month))+'</strong><button type="button" data-hp20-month="1" aria-label="'+t('পরের মাস','Next month')+'">›</button></div>':'')+
  '<div id="hp20-content"></div></section>';
  const content=main.querySelector('#hp20-content');
