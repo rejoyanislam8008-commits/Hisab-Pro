@@ -252,7 +252,7 @@
   const inp = (name,type,value,attrs='') => `<input id="${name}" name="${name}" type="${type}" value="${esc(value)}" ${attrs}>`;
   const select = (name,options,val) => `<select id="${name}" name="${name}">${options.map(([v,l])=>`<option value="${esc(v)}" ${v===val?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
   const noteField = (val='') => `<div class="field full"><label for="form-note">নোট (ঐচ্ছিক)</label><textarea id="form-note" name="note" maxlength="250" placeholder="বিস্তারিত লিখুন">${esc(val)}</textarea></div>`;
-  const modalShell = (title,inner,formKind=null,recordId='') => `<div class="modal-overlay" id="overlay" data-action="close-overlay"><section class="modal-box" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-head"><h2>${esc(title)}</h2><button class="modal-close" type="button" data-action="close-modal" aria-label="বন্ধ করুন">${icon('x',21)}</button></div>${formKind?`<form id="entity-form" class="form-grid" data-kind="${esc(formKind)}" data-id="${esc(recordId)}">${inner}<div class="field full"><div class="form-actions">${recordId&&formKind==='attendance'?`<button type="button" class="danger-btn" data-action="delete-att" data-id="${esc(recordId)}">${icon('trash',17)} মুছুন</button>`:''}${recordId&&formKind==='transaction'?`<button type="button" class="danger-btn" data-action="delete-transaction" data-id="${esc(recordId)}">${icon('trash',17)} মুছুন</button>`:''}<button class="secondary-btn" type="button" data-action="close-modal">বাতিল</button><button class="primary-btn" type="submit">${icon('check',18)} সংরক্ষণ</button></div></div></form>`:inner}</section></div>`;
+  const modalShell = (title,inner,formKind=null,recordId='') => `<div class="modal-overlay" id="overlay" data-action="close-overlay"${formKind?' data-hp28-sheet':''}><section class="modal-box" role="dialog" aria-modal="true" aria-label="${esc(title)}"${formKind?' data-hp28-form tabindex="-1"':''}><div class="modal-head"><h2>${esc(title)}</h2><button class="modal-close" type="button" data-action="close-modal" aria-label="বন্ধ করুন">${icon('x',21)}</button></div>${formKind?`<form id="entity-form" class="hp28-entity-form" data-kind="${esc(formKind)}" data-id="${esc(recordId)}"><div class="form-grid hp28-modal-fields" data-hp28-fields>${inner}</div><div class="hp28-form-footer" data-hp28-footer><p class="hp28-form-error" data-hp28-error role="alert" hidden></p><div class="form-actions">${recordId&&formKind==='attendance'?`<button type="button" class="danger-btn" data-action="delete-att" data-id="${esc(recordId)}">${icon('trash',17)} মুছুন</button>`:''}${recordId&&formKind==='transaction'?`<button type="button" class="danger-btn" data-action="delete-transaction" data-id="${esc(recordId)}">${icon('trash',17)} মুছুন</button>`:''}<button class="secondary-btn" type="button" data-action="close-modal">বাতিল</button><button class="primary-btn" type="submit">${icon('check',18)} সংরক্ষণ</button></div></div></form>`:inner}</section></div>`;
   function openModal(kind,id='',extra={}){
     let html='';let title='';let isForm=true;
     if(kind==='quick'){
@@ -308,7 +308,8 @@
     } else return;
     $('#modal-root').innerHTML=modalShell(title,html,isForm?kind:null,id);
     ui.modal={kind,id};document.body.style.overflow='hidden';
-    $('#modal-root').querySelector('input:not([type="hidden"]),select,button:not(.modal-close)')?.focus({preventScroll:true});
+    const initialFocus=isForm?'[data-hp28-form]':'input:not([type="hidden"]),select,button:not(.modal-close)';
+    $('#modal-root').querySelector(initialFocus)?.focus({preventScroll:true});
   }
   const closeModal = () => {$('#modal-root').innerHTML='';ui.modal=null;document.body.style.overflow=''};
   function navigate(view){
@@ -384,7 +385,11 @@
       }
       else return;
       save();closeModal();render();showToast('হিসাব সফলভাবে সংরক্ষিত হয়েছে ✓');
-    }catch(error){showToast(error.message||'সংরক্ষণ করা যায়নি')}
+    }catch(error){
+      const text=error.message||'সংরক্ষণ করা যায়নি', line=form.querySelector('[data-hp28-error]');
+      if(line){line.hidden=false;line.textContent=text;}
+      else showToast(text);
+    }
   }
   function deleteItem(kind,id){
     const keys={debt:'debts',bill:'bills',goal:'goals',transaction:'transactions',att:'attendance'},k=keys[kind];if(!k)return;

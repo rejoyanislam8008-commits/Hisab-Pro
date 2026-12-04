@@ -59,3 +59,17 @@
 .hp20-rent .hp20-rent-next-action button{min-height:44px;white-space:normal}
 .hp20-rent .hp20-rent-card-options>.hp20-actions{margin:5px 0 8px}
 .hp20-screen .hp20-rent :is(.hp20-rent-main-actions,.hp20-rent-next-action) .hp20-rent-primary{border-color:var(--h20-accent);color:var(--h20-accent);font-weight:850}
+
+/* 024: a single, in-view commit row, separate from long charge/split fields. */
+.hp20-rent .hp20-rent-editor{display:grid;gap:8px;min-width:0;scroll-margin-block-start:10px}
+.hp20-rent .hp20-rent-editor>header :is(h3,p){margin:0;overflow-wrap:anywhere}
+.hp20-rent .hp20-rent-editor-body{min-width:0;max-block-size:min(48vh,25rem);max-block-size:min(48dvh,25rem);overflow-y:auto;padding:4px 3px 8px;scroll-padding-block:8px}
+.hp20-rent .hp20-rent-editor-body :is(input,select,button){scroll-margin-block:8px}
+.hp20-rent .hp20-rent-editor .hp20-rent-form-message{margin:0;padding:5px 8px;border-radius:8px;color:var(--h20-bad);background:var(--h20-panel);overflow-wrap:anywhere}
+.hp20-rent .hp20-rent-editor .hp20-rent-form-message[hidden]{display:none}
+.hp20-screen .hp20-rent .hp20-rent-submitbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(65px,auto);gap:8px;margin:0;padding-top:8px;border-top:1px solid var(--h20-edge)}
+.hp20-screen .hp20-rent .hp20-rent-submitbar button{min-height:48px;min-width:0;padding:6px 9px;white-space:normal;overflow-wrap:anywhere}
+.hp20-screen .hp20-rent .hp20-rent-submitbar button[type=submit]{background:var(--h20-accent);color:var(--h20-paper);border-color:var(--h20-accent);font-size:14px;font-weight:850}
+@media(max-height:470px){
+  .hp20-rent .hp20-rent-editor-body{max-block-size:36vh;max-block-size:36dvh}
+}

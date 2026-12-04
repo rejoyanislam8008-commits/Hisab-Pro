@@ -14,7 +14,6 @@ const sections = {
   auto:['কাজ ও হাজিরার সারাংশ','Work & attendance summary'],
   week:['সাপ্তাহিক হাজিরা','Weekly attendance'],
   recent:['সাম্প্রতিক লেনদেন','Recent transactions'],
-  quick:['দ্রুত শর্টকাট','Quick shortcuts'],
   chart:['ছয় মাসের চার্ট','Six-month chart']
 };
 const defaultOrder = Object.keys(sections);
@@ -128,7 +127,7 @@ function currencyValue(amount,currency) {
   return format(amount)+' '+currency;
 }
 function monthValue() {
-  const value = api.ui()?.month;
+  const value = api.todayDate?.().slice(0,7) || api.ui()?.month;
   const camel = String(value || '');
   return /^\d{4}-(?:0[1-9]|1[0-2])$/.test(camel) ? camel : (api.todayDate?.() || new Date().toISOString().slice(0,10)).slice(0,7);
 }
@@ -170,11 +169,12 @@ function attendanceCard(host) {
   let node=host.querySelector('.hp21-attendance-home');
   if(!node){node=document.createElement('section');node.className='hp21-card hp21-attendance-home';node.dataset.hisab15='';host.append(node);}
   const month=monthValue(),s=summary(month);
+  const needsRate=Number(s.hours)>0&&!Number(s.earnings)&&!Number(s.foreignAmount);
   const cells=[
     [t('রেকর্ড করা ঘণ্টা','Recorded hours'),format(s.hours)],
     [t('রেকর্ড করা কর্মদিবস','Recorded days worked'),format(s.days)],
     [t('বাকি নির্ধারিত ঘণ্টা','Upcoming planned hours'),s.enabled?format(s.plannedHours):'—'],
-    [t('অর্জিত বেতন (হিসাব)','Estimated earned pay'),currencyValue(s.earnings,s.currency)]
+    [t('অর্জিত বেতন (হিসাব)','Estimated earned pay'),needsRate?t('রেট দেখে নাও','Check pay rate'):currencyValue(s.earnings,s.currency)]
   ];
   const fields=cells.map(([label,value])=>'<div><dt>'+e(label)+'</dt><dd>'+e(value)+'</dd></div>').join('');
   const plan=s.enabled && s.plannedDays!=null?'<p class="hp21-data-note">'+e(t('সামনে নির্ধারিত কর্মদিবস: ','Upcoming planned days: ')+format(s.plannedDays))+'</p>':'';
@@ -183,7 +183,8 @@ function attendanceCard(host) {
     :t('হাতে লেখা হাজিরার রেকর্ড। সময়সূচি চালু করলে ভবিষ্যতের কর্মঘণ্টাও দেখা যাবে।','Based on recorded attendance. Enable a schedule to see future planned hours.');
   const autoRoute = featureList().some(f=>f.id==='autoattendance');
   const openAttr=autoRoute?' data-hp20-open="autoattendance"':' data-nav="attendance"';
-  node.innerHTML='<header class="hp21-card-head"><span class="hp21-icon">'+iconSvg('attendance')+'</span><div><p>'+e(monthCaption(month))+'</p><h2>'+e(t(...sections.auto))+'</h2></div></header><dl class="hp21-stat-grid">'+fields+'</dl>'+plan+foreign+'<p class="hp21-data-note">'+e(basis)+'</p><button type="button" class="hp21-plain-button"'+openAttr+'>'+e(autoRoute?t('সময় ও হাজিরা দেখুন','View schedule & attendance'):t('হাজিরা দেখুন','View attendance'))+' <span aria-hidden="true">›</span></button>';
+  const rateNote=needsRate?'<p class="hp21-data-note">'+e(t('ঘণ্টা আছে, কিন্তু বেতনের অঙ্ক নেই। হাজিরা খুলে ঘণ্টাপ্রতি রেট বা দৈনিক বেতন দেখো।','Hours are recorded but no pay was calculated. Open attendance to check the hourly or daily rate.'))+'</p>':'';
+  node.innerHTML='<header class="hp21-card-head"><span class="hp21-icon">'+iconSvg('attendance')+'</span><div><p>'+e(monthCaption(month))+'</p><h2>'+e(t(...sections.auto))+'</h2></div></header><dl class="hp21-stat-grid">' +fields+'</dl>'+rateNote+plan+foreign+'<p class="hp21-data-note">'+e(basis)+'</p><button type="button" class="hp21-plain-button"'+openAttr+'>'+e(autoRoute?t('সময় ও হাজিরা দেখুন','View schedule & attendance'):t('হাজিরা দেখুন','View attendance'))+' <span aria-hidden="true">›</span></button>';
   return node;
 }
 function readRent(month) {
@@ -224,7 +225,6 @@ function identify(node) {
   if(node.matches('.hp21-attendance-home'))return 'auto';
   if(node.matches('.hp21-rent-home'))return 'rentSummary';
   if(node.matches('.hp16-graph'))return 'chart';
-  if(node.matches('.hp16-quick'))return 'quick';
   if(node.matches('.hp16-section,.hp16-week,.hp16-recent,.home-lower')){
     if(node.querySelector('.hp16-days,[data-nav="attendance"]'))return 'week';
     if(node.querySelector('.hp16-entry,[data-nav="ledger"]')||node.matches('.hp16-recent,.home-lower'))return 'recent';
@@ -273,6 +273,9 @@ function paintHome(root) {
   }
   // Group known blocks in the configured order; any unknown blocks remain visible and untouched.
   for(const key of prefs.order)for(const node of groups.get(key)||[])host.append(node);
+  const anchor=host.querySelector('.hp16-summary:not([hidden]),.quick-stats:not([hidden])')||host.querySelector('.hp16-balance:not([hidden]),.hp16-hero:not([hidden])');
+  const shortcuts=host.querySelector('[data-hp28-quick]');
+  if(shortcuts){shortcuts.hidden=false;if(anchor)anchor.after(shortcuts);else host.prepend(shortcuts);}
 }
 let draft=null,lastView='',tip='',filter='';
 const arrayAt=(rows, id)=>rows.indexOf(id);
@@ -308,9 +311,9 @@ function setup(root, focusId) {
       '<label class="hp21-toggle"><input type="checkbox" data-hp21-pin-toggle="'+e(id)+'" aria-label="'+e(pinCaption+': '+caption)+'"'+(draft.pins.includes(id)?' checked':'')+'><span>'+e(pinCaption)+'</span></label></div>'+
       arrows('tool',id,group.indexOf(id),group.length,caption)+'</li>';
   }).join('');
-  root.innerHTML='<section class="hp21-config" data-hisab15 data-hp21-config><header class="hp21-config-head"><a href="#" data-hp21-home class="hp21-plain-button">‹ '+e(t('হোমে ফিরুন','Back to Home'))+'</a><span class="hp20-kicker">HISAB PRO · 022</span><h1>'+e(t('হোম ও পছন্দের টুল সাজান','Customize Home and favorites'))+'</h1><p>'+e(t('কার্ড বা টুল সাজালে হিসাব বদলায় না। সেটিংস থেকে এই পেজ সব সময় খুলতে পারবেন।','Rearranging Home does not change your records. You can always reopen this page from Settings.'))+'</p><button type="submit" form="hp21-dashboard-form" class="hp21-save-btn hp21-save-top">'+e(t('সাজানো সেভ করুন','Save arrangement'))+'</button></header>'+
+  root.innerHTML='<section class="hp21-config" data-hisab15 data-hp21-config><header class="hp21-config-head"><a href="#" data-hp21-home class="hp21-plain-button">‹ '+e(t('হোমে ফিরুন','Back to Home'))+'</a><span class="hp20-kicker">HISAB PRO · 024</span><h1>'+e(t('হোম সাজান','Customize Home'))+'</h1><p>'+e(t('কার্ড বা টুল সাজালে হিসাব বদলায় না। সেটিংস থেকে এই পেজ সব সময় খুলতে পারবেন।','Rearranging Home does not change your records. You can always reopen this page from Settings.'))+'</p><button type="submit" form="hp21-dashboard-form" class="hp21-save-btn hp21-save-top">'+e(t('সাজানো সেভ করুন','Save arrangement'))+'</button></header>'+
     '<form id="hp21-dashboard-form"><fieldset class="hp21-card"><legend>'+e(t('হোমের অংশগুলো','Home sections'))+'</legend><p class="hp21-data-note">'+e(t('টিক সরালে অংশ লুকাবে। তীর দিয়ে উপর-নিচে নিন। মেসের সারাংশ শুধু চাইলে চালু করুন।','Uncheck to hide a section. Use arrows to move it. Turn on the Mess summary only if you want it.'))+'</p><ol class="hp21-controls-list">'+items+'</ol></fieldset>'+
-    '<details class="hp21-card hp26-picker"'+((focusId?.startsWith('tool:')||focusId?.startsWith('show:')||focusId?.startsWith('pin:')||filter||pickerOpen)?' open':'')+'><summary>'+e(t('মেনুতে পছন্দের টুল','Favorite tools in Menu'))+'</summary><p class="hp21-data-note">'+e(t('‘পছন্দে রাখুন’ চালু করলে মেনুর পছন্দের তালিকায় আসবে, হোমে নয়। ‘আগে রাখুন’ দিলে তালিকার শুরুতে থাকবে।','Favorite adds a shortcut in Menu, not on Home. Pin first moves it to the start of that list.'))+'</p>'+
+    '<details hidden class="hp21-card hp26-picker"'+((focusId?.startsWith('tool:')||focusId?.startsWith('show:')||focusId?.startsWith('pin:')||filter||pickerOpen)?' open':'')+'><summary>'+e(t('মেনুতে পছন্দের টুল','Favorite tools in Menu'))+'</summary><p class="hp21-data-note">'+e(t('‘পছন্দে রাখুন’ চালু করলে মেনুর পছন্দের তালিকায় আসবে, হোমে নয়। ‘আগে রাখুন’ দিলে তালিকার শুরুতে থাকবে।','Favorite adds a shortcut in Menu, not on Home. Pin first moves it to the start of that list.'))+'</p>'+
     '<label class="hp21-tool-search">'+e(t('টুল খুঁজুন','Find a tool'))+'<input type="search" aria-label="'+e(t('টুল খুঁজুন','Search tools'))+'" data-hp21-filter maxlength="100" value="'+e(filter)+'"></label>'+
     '<ol class="hp21-controls-list hp21-all-tools">'+toolList+'</ol><p class="hp21-data-note" data-hp21-no-results hidden>'+e(t('কোনো টুল মেলেনি।','No matching tools.'))+'</p></details>'+
     '<p class="hp21-config-status" role="status" aria-live="polite">'+e(tip)+'</p><div class="hp21-config-actions"><button type="submit" class="hp21-save-btn">'+e(t('সাজানো সেভ করুন','Save arrangement'))+'</button><button type="button" class="hp21-outline-button" data-hp21-reset>'+e(t('আগের মতো করুন','Restore defaults'))+'</button></div></form></section>';
@@ -334,7 +337,7 @@ function paint() {
   else if(view==='customize') setup(root);
   else if(view==='settings'&&!root.querySelector('.hp21-settings-link')){
     const node=document.createElement('div');node.className='hp21-settings-link';node.dataset.hisab15='';
-    node.innerHTML='<button data-nav="customize" type="button" class="hp21-outline-button">'+iconSvg('settings')+e(t('হোম ও পছন্দের টুল','Home and favorites'))+'</button>';
+    node.innerHTML='<button data-nav="customize" type="button" class="hp21-outline-button">'+iconSvg('settings')+e(t('হোম সাজানো','Home layout'))+'</button>';
     const target=root.querySelector('.hp19-language')||root.querySelector('.page-heading');
     if(target)target.after(node);else root.prepend(node);
   }

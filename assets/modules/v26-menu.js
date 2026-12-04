@@ -49,51 +49,6 @@ const words={
 const wordsFor=tool=>words[tool.id]||[...tool.title,...(tool.summary||[])];
 const new23=new Set(['smartnote','globalsearch','splitsettle','tasbih','roza','compare','monthclose','receipts','financehealth','cashahead','audithistory']);
 function normalize(s){return String(s||'').normalize('NFC').toLocaleLowerCase().replace(/[–—/.,:]+/g,' ').replace(/\s+/g,' ').trim();}
-function render(host,old=[]){
- if(!host||host.querySelector('[data-hp26-menu]'))return;
- const list=dash.toolCatalog(),map=new Map(list.map(x=>[x.id,x])),prefs=window.HisabDashboard18.getPreferences();
- const favorites=dash.orderedTools(prefs,[...map.keys()],true);
- const used=new Set(groups.flatMap(g=>g[3]));
- const menuGroups=[...groups,['other','অন্য কাজ','Other tools',list.map(x=>x.id).filter(id=>!used.has(id))]];
- const page=document.createElement('section');page.dataset.hp26Menu='';page.dataset.hisab15='';
- page.setAttribute('aria-label',t('অ্যাপের মেনু','App menu'));
- const icon=tool=>tool.route?dash.corePreviewIcon(tool.route):hub.icon(tool.id);
- function row(id,short=false){
-  const tool=map.get(id);if(!tool)return '';
-  const [bn,en,db,de]=wordsFor(tool);
-  const action=tool.action?'data-action="'+esc(tool.action)+'"':tool.route?'data-nav="'+esc(tool.route)+'"':'data-hp20-open="'+esc(tool.id)+'"';
-  return '<button type="button" class="hp26-tool" '+action+' data-hp26-tool data-search="'+esc(normalize([id,bn,en,db,de,...tool.title].join(' ')))+'">'+
-   '<span class="hp26-tool-icon">'+icon(tool)+'</span><span><b>'+esc(t(bn,en))+(new23.has(id)&&!hub.hasSeen?.(id)?'<small class="hp27-new">NEW</small>':'')+'</b>'+(short||!db?'':'<small>'+esc(t(db,de))+'</small>')+'</span><span class="hp26-chevron" aria-hidden="true">›</span></button>';
- }
- page.innerHTML='<header class="hp26-menu-head"><h2>'+esc(t('কোন কাজ করবেন?','What do you want to do?'))+'</h2><label>'+esc(t('টুল খুঁজুন','Find a tool'))+'<input type="search" maxlength="80" placeholder="'+esc(t('যেমন: ভাড়া, হাজিরা, PDF','Try rent, attendance or PDF'))+'" data-hp26-search></label></header>'+
-   (favorites.length?'<details class="hp26-menu-group hp26-favorites" data-hp26-favorites><summary>'+esc(t('পছন্দের টুল','Favorites'))+' <span>'+esc(new Intl.NumberFormat(document.documentElement.lang==='en'?'en':'bn').format(favorites.length))+'</span></summary><div class="hp26-tools">'+favorites.map(id=>row(id,true)).join('')+'</div></details>':'')+
-   menuGroups.filter(g=>g[3].some(id=>map.has(id))).map(([key,bn,en,ids],i)=>'<details class="hp26-menu-group" data-hp26-group="'+key+'"'+(i===0?' open':'')+'><summary>'+esc(t(bn,en))+'</summary><div class="hp26-tools">'+ids.map(id=>row(id)).join('')+'</div></details>').join('')+
-   '<p class="hp26-none" data-hp26-empty hidden role="status">'+esc(t('কিছু পাওয়া যায়নি। অন্য নামে খুঁজে দেখুন।','No match. Try another word.'))+'</p>';
- host.prepend(page);
- if(old.length){
-  const details=document.createElement('details');details.className='hp26-menu-group hp26-legacy';
-  const summary=document.createElement('summary');summary.textContent=t('আরও পুরোনো শর্টকাট','More legacy shortcuts');
-  details.append(summary,...old);page.append(details);
- }
- const input=page.querySelector('[data-hp26-search]');
- input.addEventListener('input',()=>{
-  const q=normalize(input.value).split(' ').filter(Boolean);
-  let total=0;
-  for(const group of page.querySelectorAll('[data-hp26-group]')){
-   if(q.length&&!('priorOpen' in group.dataset))group.dataset.priorOpen=group.open?'1':'0';
-   let count=0;
-   for(const b of group.querySelectorAll('[data-hp26-tool]')){
-    const yes=q.every(word=>b.dataset.search.includes(word));
-    b.hidden=!yes;if(yes)count++;
-   }
-   group.hidden=count===0;total+=count;
-   if(q.length)group.open=count>0;
-   else if('priorOpen' in group.dataset){group.open=group.dataset.priorOpen==='1';delete group.dataset.priorOpen;}
-  }
-  for(const n of page.querySelectorAll('[data-hp26-favorites],.hp26-legacy'))n.hidden=!!q.length;
-  page.querySelector('[data-hp26-empty]').hidden=total!==0;
- });
-}
 function help(root,id){
  if(!root||root.querySelector('[data-hp26-help]'))return;
  const item=dash.toolCatalog().find(x=>x.id===id),copy=item&&wordsFor(item);
@@ -103,13 +58,45 @@ function help(root,id){
  d.innerHTML='<summary>'+esc(t('কীভাবে ব্যবহার করব?','How to use this'))+'</summary><p>'+esc(t(copy[4]||copy[2],copy[5]||copy[3]))+'</p>';
  target.append(d);
 }
+const mainTiles=[
+ ['core-ledger','আয়–খরচের খাতা','Ledger'],['core-wallets','ওয়ালেট','Wallets'],['rent','মেসের হিসাব','Mess rent'],
+ ['core-debts','ধার ও পাওনা','Debts and loans'],['core-bills','মাসিক বিল','Monthly bills'],
+ ['core-budget','বাজেট','Budget'],['core-goals','সঞ্চয়','Savings'],
+ ['core-prayer','নামাজ ও আযান','Prayer and adhan'],
+ ['core-calculator','ক্যালকুলেটর','Calculator'],['core-settings','সেটিংস','Settings']
+];
+function compactMenu(host){
+ if(!host||host.querySelector('[data-hp28-menu]'))return;
+ const catalog=new Map(dash.toolCatalog().map(x=>[x.id,x]));
+ const wrap=document.createElement('section');wrap.dataset.hp28Menu='';wrap.dataset.hisab15='';
+ wrap.innerHTML='<h1>'+esc(t('মেনু','Menu'))+'</h1><div class="hp28-tile-grid">'+mainTiles.map(([id,bn,en])=>{
+   const tool=catalog.get(id);if(!tool)return '';
+   const dest=tool.route?'data-nav="'+esc(tool.route)+'"':'data-hp20-open="'+esc(id)+'"';
+   const icon=tool.route?dash.corePreviewIcon(tool.route):hub.icon(id);
+   return '<button type="button" class="hp20-tile hp28-tile" '+dest+'><span class="hp20-tile-icon">'+icon+'</span><span class="hp20-tile-copy"><b>'+esc(t(bn,en))+'</b></span></button>';
+ }).join('')+'</div>';
+ host.replaceChildren(wrap);
+}
+function simpleQuick(modal){
+ const list=modal.querySelector('.choice-list');
+ if(!list||!list.querySelector('button[data-modal="attendance"]'))return;
+ const extras=Array.from(list.children).filter(b=>b.tagName==='BUTTON'&&b.dataset.modal!=='attendance'&&b.dataset.modal!=='debt'&&
+    !(b.dataset.modal==='transaction'&&['income','expense'].includes(b.dataset.type)));
+ if(!extras.length)return;
+ for(const option of extras)option.remove();
+}
+const modal=document.getElementById('modal-root');
+if(modal&&typeof MutationObserver==='function'){
+ new MutationObserver(()=>simpleQuick(modal)).observe(modal,{subtree:true,childList:true});
+ simpleQuick(modal);
+}
 const before=hook.onRender;
 hook.onRender=function(...args){
  const result=before?.apply(this,args),root=document.getElementById('app-main'),view=api.ui()?.view;
  if(!root||root.querySelector('[data-hp20-screen]'))return result;
- if(view==='more'&&!root.querySelector('[data-hp26-menu]'))render(root,Array.from(root.children));
+ if(view==='more')compactMenu(root);
  else help(root,'core-'+view);
  return result;
 };
-window.HisabMenu26={render,help,normalize,words,groups};
+window.HisabMenu26={render:compactMenu,help,normalize,words,groups,compactMenu,simpleQuick,mainTiles};
 })();

@@ -228,6 +228,7 @@ function decorate(){
   const slot=document.createElement(exists?'details':'div');
   slot.className='field full hp27-receipt';
   slot.dataset.hp27ReceiptBox='';slot.dataset.hisab15='';slot.dataset.printExclude='';
+  const scrollFields=form.querySelector('[data-hp28-fields]');
   const anchor=form.lastElementChild;
   if(!exists){
     slot.textContent=t('রসিদের ছবি দিতে লেনদেন সেভ করে আবার খোলো।','Save the entry, then open it again to attach a receipt photo.');
@@ -241,7 +242,7 @@ function decorate(){
     });
     slot.append(title,panel);
   }
-  if(anchor)anchor.before(slot);else form.append(slot);
+  if(scrollFields)scrollFields.append(slot);else if(anchor)anchor.before(slot);else form.append(slot);
 }
 const updatePanel=p=>sectionRenderers.get(p)?.();
 const visibleLive=id=>transactionIds(stateRows())?.has(id)===true;
@@ -349,6 +350,7 @@ function vault(container){
 }
 hub.register({id:'receipts',title:['রসিদের ছবি','Receipt photos'],summary:['সেভ করা লেনদেনের সঙ্গে রসিদ রাখো','Keep receipt photos with saved transactions'],noMonth:true,mount:vault});
 window.HisabReceipt23=Object.freeze({key:KEY,validate,snapshot,decorate,has,maxCount:MAX_COUNT,maxImageBytes:MAX_IMAGE,maxTotalBytes:MAX_TOTAL});
+return; // 024: retain receipt backup/validation, not receipt controls in daily entry.
 const modal=document.getElementById('modal-root');
 if(modal&&typeof MutationObserver==='function'){
   new MutationObserver(decorate).observe(modal,{childList:true,subtree:true});

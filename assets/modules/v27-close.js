@@ -232,7 +232,7 @@ function mount(container,c){
   const p=engine.places(code),u=row.units<0n?-row.units:row.units,scale=10n**BigInt(p);
   fields.namedItem('date').value=row.date;
   fields.namedItem('amount').value=String(u/scale)+'.'+String(u%scale).padStart(p,'0');
-  const line=document.createElement('p');line.className='field full hp20-note';line.textContent=t('এটি স্টেটমেন্ট থেকে খসড়া। তারিখ, বিভাগ, ওয়ালেট ও পরিমাণ দেখে তারপর সেভ করুন।','This is a statement draft. Review its date, category, wallet and amount before saving.');form.prepend(line);
+  const line=document.createElement('p');line.className='field full hp20-note';line.textContent=t('এটি স্টেটমেন্ট থেকে খসড়া। তারিখ, বিভাগ, ওয়ালেট ও পরিমাণ দেখে তারপর সেভ করুন।','This is a statement draft. Review its date, category, wallet and amount before saving.');(form.querySelector('[data-hp28-fields]')||form).prepend(line);
   fields.namedItem('note').value=row.note;
   fields.namedItem('amount').dispatchEvent(new Event('input',{bubbles:true}));
  }

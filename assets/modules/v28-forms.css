@@ -1,0 +1,108 @@
+/* 024: core add/edit forms have one scrollport. The original action row is outside it. */
+html #modal-root .modal-overlay[data-hp28-sheet]{
+  --hp28-top:max(8px,env(safe-area-inset-top,0px));
+  --hp28-bottom:max(8px,env(safe-area-inset-bottom,0px));
+  --hp28-viewport-height:100vh;
+  --hp28-pad:clamp(9px,3.4vw,17px);
+  position:fixed;inset:auto;top:var(--hp28-vv-top,0px);left:var(--hp28-vv-left,0px);
+  width:var(--hp28-vv-width,100%);height:var(--hp28-vv-height,var(--hp28-viewport-height));
+  display:flex;justify-content:center;align-items:flex-end!important;
+  z-index:1220!important;box-sizing:border-box;overflow:hidden;
+  padding:var(--hp28-top) max(8px,env(safe-area-inset-right,0px)) var(--hp28-bottom) max(8px,env(safe-area-inset-left,0px))!important;
+  background:#010b12dd;
+}
+@supports(height:100dvh){
+  html #modal-root .modal-overlay[data-hp28-sheet]{--hp28-viewport-height:100dvh}
+}
+html #modal-root .modal-overlay[data-hp28-sheet] > .modal-box[data-hp28-form]{
+  box-sizing:border-box;min-width:0;min-height:0;
+  width:min(100%,540px);max-width:100%;
+  height:auto;max-height:min(100%,850px)!important;max-block-size:min(100%,850px)!important;
+  display:grid;grid-template-rows:auto minmax(0,1fr);align-content:start;
+  padding:0!important;overflow:hidden;
+  border:1px solid var(--outline,#43717b);border-radius:19px;
+  background:var(--paper,#102840)!important;color:var(--ink,#f4f7ff);outline:none;
+}
+html #modal-root [data-hp28-form] > .modal-head{
+  display:flex;min-width:0;align-items:center;justify-content:space-between;gap:8px;
+  margin:0;padding:4px var(--hp28-pad);border-bottom:1px solid var(--outline,#43717b);
+}
+html #modal-root [data-hp28-form] > .modal-head h2{
+  min-width:0;margin:0;overflow-wrap:anywhere;font-size:clamp(16px,4.7vw,22px);line-height:1.24;
+}
+html #modal-root [data-hp28-form] .modal-close{
+  display:grid;place-items:center;flex:none;min-width:44px;min-height:44px;padding:0;
+  border:0;border-radius:50%;background:var(--panel,#203e53);color:var(--ink,#f4f7ff);
+}
+html #modal-root [data-hp28-form] > #entity-form.hp28-entity-form{
+  display:grid;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr) auto;
+  height:auto;min-height:0;max-height:none!important;max-block-size:none!important;
+  margin:0;padding:0!important;overflow:hidden;isolation:isolate;
+}
+html #modal-root [data-hp28-form] [data-hp28-fields]{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;
+  box-sizing:border-box;min-width:0;min-height:0;max-width:100%;margin:0;
+  padding:10px var(--hp28-pad);gap:8px 10px;
+  overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;scroll-padding-block:9px;
+  -webkit-overflow-scrolling:touch;
+}
+html #modal-root [data-hp28-form] [data-hp28-fields] > *{min-width:0}
+html #modal-root [data-hp28-form] [data-hp28-fields] > .full{grid-column:1/-1}
+html #modal-root [data-hp28-form] [data-hp28-fields] :is(input:not([type=hidden],[type=checkbox],[type=radio],[type=file]),select,textarea){
+  box-sizing:border-box;max-width:100%;width:100%;min-width:0;
+  min-height:44px;scroll-margin-block:8px;
+}
+html #modal-root [data-hp28-form] [data-hp28-fields] :is(input,select,textarea){scroll-behavior:auto}
+html #modal-root [data-hp28-form] [data-hp28-footer]{
+  box-sizing:border-box;min-width:0;position:relative;z-index:1;
+  padding:6px var(--hp28-pad) 7px;border-top:1px solid var(--outline,#43717b);
+  background:var(--paper,#102840);box-shadow:0 -6px 13px #0002;
+}
+html #modal-root [data-hp28-form] [data-hp28-error]{
+  margin:0 0 5px;color:var(--neg,#ffbbb7);font-size:.75rem;font-weight:750;line-height:1.25;overflow-wrap:anywhere;
+}
+html #modal-root [data-hp28-form] [data-hp28-error][hidden]{display:none!important}
+html #modal-root [data-hp28-form] [data-hp28-footer] > .form-actions{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:6px;
+  margin:0!important;padding:0!important;background:transparent!important;
+}
+html #modal-root [data-hp28-form] [data-hp28-footer] > .form-actions:has(>.danger-btn){
+  grid-template-columns:minmax(0,.9fr) minmax(0,1fr) minmax(0,1.3fr);
+}
+html #modal-root [data-hp28-form] [data-hp28-footer] button{
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  box-sizing:border-box;width:100%;min-width:0;min-height:44px;max-width:100%;
+  padding:6px!important;border-radius:11px;border:1px solid transparent;
+  font:inherit;font-size:.83rem;font-weight:800;line-height:1.2;text-align:center;
+  white-space:normal;overflow-wrap:anywhere;
+}
+html #modal-root [data-hp28-form] [data-hp28-footer] button[type=submit]{
+  color:var(--paper,#102840)!important;background:var(--accent,#8ce6ff)!important;border-color:var(--accent,#8ce6ff)!important;
+}
+html #modal-root [data-hp28-form] [data-hp28-footer] button.secondary-btn{
+  color:var(--ink,#f4f7ff)!important;background:var(--panel,#203e53)!important;border-color:var(--outline,#43717b)!important;
+}
+html #modal-root [data-hp28-form] [data-hp28-footer] button.danger-btn{
+  color:var(--neg,#ffa29b)!important;background:var(--panel,#203e53)!important;border-color:var(--outline,#43717b)!important;
+}
+html #modal-root [data-hp28-form] [data-hp28-footer] button svg{inline-size:15px;block-size:15px;flex:none}
+html #modal-root [data-hp28-form] button:focus-visible{outline:2px solid var(--accent,#8ce6ff);outline-offset:-3px}
+html #modal-root .modal-overlay[data-hp28-sheet][data-hp28-short]{
+  --hp28-top:max(2px,env(safe-area-inset-top,0px));
+  --hp28-bottom:max(2px,env(safe-area-inset-bottom,0px));
+}
+html #modal-root [data-hp28-short] [data-hp28-form] > .modal-head{display:none}
+html #modal-root .modal-overlay[data-hp28-sheet][data-hp28-short] > .modal-box[data-hp28-form]{grid-template-rows:minmax(0,1fr)}
+@media(max-width:430px){
+  html #modal-root [data-hp28-form] [data-hp28-fields]{grid-template-columns:minmax(0,1fr)!important}
+  html #modal-root [data-hp28-form] #entity-form[data-kind="attendance"] [data-hp28-fields]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  html #modal-root [data-hp28-form] #entity-form[data-kind="attendance"] [data-hp28-fields] > .field:not(.full){grid-column:auto!important}
+  html #modal-root [data-hp28-form] [data-hp28-footer] button svg{inline-size:13px;block-size:13px}
+}
+@media(max-width:320px){
+  html #modal-root [data-hp28-form] [data-hp28-footer] button{font-size:.75rem}
+}
+@media(max-height:240px){
+  html #modal-root .modal-overlay[data-hp28-sheet]{--hp28-top:max(2px,env(safe-area-inset-top,0px));--hp28-bottom:max(2px,env(safe-area-inset-bottom,0px))}
+}
+@media(prefers-reduced-motion:reduce){html #modal-root [data-hp28-form]{animation:none}}

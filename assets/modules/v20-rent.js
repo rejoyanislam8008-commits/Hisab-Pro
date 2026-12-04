@@ -249,7 +249,7 @@
     };
     function fail(bn,en) {
       feedback=t(bn,en);
-      const box=container.querySelector('[data-rent-status]');
+      const box=(editor&&container.querySelector('[data-rent-form-message]'))||container.querySelector('[data-rent-status]');
       if (box) {box.textContent=feedback; box.hidden=false;}
     }
     function focusRentTrigger() {
@@ -260,7 +260,8 @@
       const target=find(origin.action,origin.id,origin.pid)
         || (origin.action==='charge'?find('payment',origin.id):null)
         || find('person','');
-      target?.focus?.({preventScroll:true});
+      target?.scrollIntoView?.({block:'nearest'});
+      target?.focus?.();
     }
     const btn = (action, bn, en, id='', cls='') => '<button type="button" '+(cls?'class="'+cls+'" ':'')+'data-rent-action="'+action+'"'+(id?' data-id="'+esc(id)+'"':'')+'>'+tr(bn,en)+'</button>';
     const field = (label, name, val='', kind='text', attrs='') => '<label class="hp20-rent-field"><span>'+label+'</span><input name="'+name+'" type="'+kind+'" value="'+esc(val)+'" '+attrs+'></label>';
@@ -341,7 +342,10 @@
       if(commit)commit.disabled=!plan.ok;
     }
     function splitRender(focusId) {
+      const offset=container.querySelector('.hp20-rent-editor-body')?.scrollTop||0;
       render();
+      const body=container.querySelector('.hp20-rent-editor-body');
+      if(body)body.scrollTop=offset;
       if(focusId&&/^hp20-rent-split-[A-Za-z0-9_-]+$/.test(focusId))container.querySelector('#'+focusId)?.focus?.({preventScroll:true});
     }
     function editorHTML(s, records) {
@@ -376,9 +380,16 @@
         fields=splitHTML(s,records);
       }
       if (!fields) return '';
-      return '<form data-rent-form class="hp20-card hp20-rent-editor"><h3>'+title+'</h3><p class="hp20-note">'+esc(localeMonth(month))+'</p>'
-        +'<div class="hp20-grid hp20-rent-fields">'+fields+'</div><div class="hp20-actions">'
-        +'<button type="submit" class="hp20-rent-primary"'+(kind==='bulk'?' data-rent-split-save'+(readPlan(s).ok?'':' disabled'):'')+'>'+tr('সেভ করুন','Save')+'</button>'+btn('cancel','বাতিল','Cancel')+'</div></form>';
+      const submitLabel={
+        person:['সদস্য সেভ করুন','Save resident'],charge:['মাসের ভাড়া সেভ করুন','Save monthly rent'],
+        payment:['ভাড়ার জমা সেভ করুন','Save rent payment'],bulk:['ভাড়ার ভাগ সেভ করুন','Save rent split']
+      }[kind];
+      return '<form data-rent-form class="hp20-card hp20-rent-editor" aria-labelledby="hp20-rent-editor-title">'
+        +'<header><h3 id="hp20-rent-editor-title" tabindex="-1">'+title+'</h3><p class="hp20-note">'+esc(localeMonth(month))+'</p></header>'
+        +'<div class="hp20-rent-editor-body"><div class="hp20-grid hp20-rent-fields">'+fields+'</div></div>'
+        +'<p class="hp20-note hp20-rent-form-message" role="alert" data-rent-form-message hidden></p>'
+        +'<div class="hp20-actions hp20-rent-submitbar">'
+        +'<button type="submit" class="hp20-rent-primary"'+(kind==='bulk'?' data-rent-split-save'+(readPlan(s).ok?'':' disabled'):'')+'>'+tr(...submitLabel)+'</button>'+btn('cancel','বাতিল','Cancel')+'</div></form>';
     }
     function card(p, record, oldDue, monthText, s) {
       const id=esc(p.id), x=total(record);
@@ -544,8 +555,8 @@
     }
     function focusEditor() {
       const form=container.querySelector('[data-rent-form]');
-      form?.scrollIntoView?.({block:'nearest'});
-      form?.querySelector('input,select')?.focus?.({preventScroll:true});
+      form?.scrollIntoView?.({block:'start'});
+      form?.querySelector('h3')?.focus?.({preventScroll:true});
     }
     function filter(){
       const q=search.trim().toLowerCase();

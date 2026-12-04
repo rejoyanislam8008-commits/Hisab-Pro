@@ -111,8 +111,8 @@ function localDailyBackup(){
   hub.save(AUTO_PREF,{enabled:true,last:day});return true;
  }catch{return false;}
 }
-document.addEventListener('DOMContentLoaded',()=>{setTimeout(localDailyBackup,1800);},{once:true});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')localDailyBackup();});
+// 024: background-like daily copying is paused while this screen is simplified.
+ // The last saved copy is still available and no backup data is erased.
 hub.register({id:'backup',title:['ব্যাকআপ ও রিস্টোর প্রিভিউ','Backup & restore preview'],summary:['পুরোনো হিসাব বদলানোর আগে ফাইলের সারাংশ দেখুন','Review the backup before replacing your records'],noMonth:true,mount(container,c){
  const {t,esc,today}=c;
  let source=null,baseName='',wrapped=null,attempt=0,busy=false;
@@ -144,12 +144,7 @@ hub.register({id:'backup',title:['ব্যাকআপ ও রিস্টো�
  }
  drawHealth();
  const auto=container.querySelector('section');
- auto.insertAdjacentHTML('beforeend','<details class="hp27-backup"><summary>'+t('ফোনে দৈনিক কপি','Daily on-device copy')+'</summary><label><input type="checkbox" data-hp27-auto-pref> '+t('অ্যাপ খোলা হলে দিনে একবার কপি রাখুন','Keep a copy once a day when the app is opened')+'</label><p>'+t('কপি এই অ্যাপের স্টোরেজেই থাকে, রসিদের ছবি ছাড়া। অ্যাপ আনইনস্টল করলে এটি থাকবে না। বাইরে রাখার জন্য সুরক্ষিত ফাইল সেভ করুন।','Stays in this app’s storage without receipt images. Uninstalling removes it. Save a protected file for an independent backup.')+'</p><div class="hp20-actions"><button type="button" data-hp27-auto-preview>'+t('শেষ কপির সারাংশ','Preview latest copy')+'</button></div></details>');
- const autoCheck=auto.querySelector('[data-hp27-auto-pref]');autoCheck.checked=hub.db(AUTO_PREF,{})?.enabled===true;
- autoCheck.addEventListener('change',()=>{
-  try{const previous=hub.db(AUTO_PREF,{});hub.save(AUTO_PREF,{enabled:autoCheck.checked,last:previous?.last||''});if(autoCheck.checked)localDailyBackup();}
-  catch{autoCheck.checked=!autoCheck.checked;say(t('সেটিং সেভ হয়নি।','Could not save the setting.'));}
- });
+ auto.insertAdjacentHTML('beforeend','<details class="hp27-backup"><summary>'+t('ফোনে দৈনিক কপি','Daily on-device copy')+'</summary><p>'+t('আগে সেভ করা ফোনের কপি থাকলে এখানে দেখা যাবে।','A previously saved on-device copy is available here.')+'</p><div class="hp20-actions"><button type="button" data-hp27-auto-preview>'+t('শেষ কপির সারাংশ','Preview latest copy')+'</button></div></details>');
  const previous=()=>localStorage.getItem(UNDO);
  const undo=container.querySelector('[data-hp20-backup-undo]');
  try{undo.hidden=!previous();}catch{}

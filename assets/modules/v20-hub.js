@@ -4,6 +4,7 @@
 const api=window.HisabProAPI,hook=window.HisabProV17;
 if(!api||!hook)return;
 const prefix='hisab-pro-015:', features=new Map(), owned=new Set();
+const essential=new Set(['rent','autoattendance','salary','bills','alarms','report','backup','privacy']);
 const priority=['rent','autoattendance','planner','salary','bills','alarms','report','remit','receivable','backup','privacy'];
 const ids=()=>[...new Set([...priority,...features.keys()])].filter(id=>features.has(id));
 const t=(bn,en)=>window.HisabLanguage14?.t?.(bn,en)??bn;
@@ -23,6 +24,7 @@ function getRoute(){return location.hash.match(/^#hisab-015-([a-z0-9_-]+)$/)?.[1
 let month=null, lastView='', lastFocus=null, contextId='';
 function register(f){
  if(!f||!keyOk(f.id)||!Array.isArray(f.title)||typeof f.mount!=='function')throw Error('Invalid Hisab 015 feature');
+ if(!essential.has(f.id))return; // no route, search result or favorite for a removed secondary tool
  features.set(f.id,f);
 }
 function seen(){
@@ -75,7 +77,7 @@ function paint(){
  if(!validMonth(month))month=today().slice(0,7);
  const noMonth=route==='all'||f?.noMonth;
  const plain=window.HisabMenu26?.words?.[route];
- main.innerHTML='<section class="hp20-screen" data-hisab15 data-hp20-screen data-hp20-feature="'+esc(route)+'"><button type="button" class="hp20-back" data-hp20-back>‹ '+t('ফিরে যান','Back')+'</button><div class="hp20-screen-head"><div><span class="hp20-kicker">HISAB PRO · 022</span><h1 class="hp20-title" tabindex="-1">'+esc(f?t(...(plain?.slice(0,2)||f.title)):t('সব কাজ','All tools'))+'</h1>'+(f?.summary?'<p>'+esc(t(...(plain?.[2]?plain.slice(2,4):f.summary)))+'</p>':'')+'</div><span class="hp20-feature-icon">'+icon(route)+'</span></div>'+
+ main.innerHTML='<section class="hp20-screen" data-hisab15 data-hp20-screen data-hp20-feature="'+esc(route)+'"><button type="button" class="hp20-back" data-hp20-back>‹ '+t('ফিরে যান','Back')+'</button><div class="hp20-screen-head"><div><span class="hp20-kicker">HISAB PRO · 024</span><h1 class="hp20-title" tabindex="-1">'+esc(f?t(...(plain?.slice(0,2)||f.title)):t('সব কাজ','All tools'))+'</h1>'+(f?.summary?'<p>'+esc(t(...(plain?.[2]?plain.slice(2,4):f.summary)))+'</p>':'')+'</div><span class="hp20-feature-icon">'+icon(route)+'</span></div>'+
  (!noMonth?'<div class="hp20-month"><button type="button" data-hp20-month="-1" aria-label="'+t('আগের মাস','Previous month')+'">‹</button><strong>'+esc(monthTitle(month))+'</strong><button type="button" data-hp20-month="1" aria-label="'+t('পরের মাস','Next month')+'">›</button></div>':'')+
  '<div id="hp20-content"></div></section>';
  const content=main.querySelector('#hp20-content');

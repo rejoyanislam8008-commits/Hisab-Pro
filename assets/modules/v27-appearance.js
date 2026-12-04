@@ -137,11 +137,9 @@ function render(){
  if(anchor)anchor.after(panel);else main.prepend(panel);
 }
 apply(prefs);
-const before=hook.onRender;
-hook.onRender=function(...args){const result=before?.apply(this,args);render();return result;};
-render();
+// Saved appearance remains; the extra editor and optional Home tips are not mounted.
 window.addEventListener('storage',event=>{
  if(event.storageArea!==storage||(event.key!==KEY&&event.key!==null))return;
- apply(read(storage));sync(main.querySelector('[data-hp27-appearance]'));updateTips();
+ apply(read(storage));
 });
 })();

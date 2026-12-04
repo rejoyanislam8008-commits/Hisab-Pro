@@ -113,7 +113,7 @@
  // A real tap in the existing + sheet opens the same review form. Native then
  // presents a consent dialog before it launches the system's speech recognizer.
  const modal=document.getElementById('modal-root');
- if(modal&&typeof native.startVoiceFromUser==='function'&&typeof native.takeVoice==='function'){
+ if(false&&modal&&typeof native.startVoiceFromUser==='function'&&typeof native.takeVoice==='function'){
    const list=()=>modal.querySelector('.choice-list');
    const decorate=()=>{
      const box=list();

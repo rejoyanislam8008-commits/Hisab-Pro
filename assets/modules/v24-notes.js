@@ -3,7 +3,7 @@
   'use strict';
   const api=window.HisabProAPI, hook=window.HisabProV17;
   if(!api||!hook)return;
-  const NEW='v2.4';
+  const NEW='v2.4.1';
   const t=(bn,en)=>window.HisabLanguage14?.t?.(bn,en)??(document.documentElement.lang==='en'?en:bn);
   const canonical=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();
   const labels=(...strings)=>new Set(strings.map(canonical));
@@ -51,6 +51,12 @@
     }
     return ul;
   }
+  const update023=[
+      ['দ্রুত হিসাব','Fast entry','নোট থেকে খসড়া, এক জায়গায় খোঁজ, আর নাম ধরে খরচ ভাগ।','Draft from notes, search across records, and divide expenses by name.'],
+      ['হিসাব যাচাই','Review your finances','তারিখ তুলনা, ক্যাশের অনুমান, CSV মিলানো, মাসশেষ ও পরিবর্তনের ইতিহাস।','Date comparisons, cash projections, CSV matching, month-end review and change history.'],
+      ['রসিদ ও ব্যাকআপ','Receipts and backup','লেনদেনে রসিদ, ঐচ্ছিক পাসওয়ার্ড-সুরক্ষিত ব্যাকআপ।','Add a receipt to a transaction and optionally protect backups with a password.'],
+      ['রমজান ও রূপ','Ramadan and appearance','রোজা, সাহরি/ইফতার, তসবিহ এবং পছন্দের মেনু ও চেহারা।','Fasting, suhoor and iftar, tasbih, and optional menu and appearance styles.'],
+    ];
   function currentBlock(){
     const root=el('details','hp24-notes hp26-release');
     root.dataset.hisab15='';root.dataset.hp24Notes='';
@@ -60,15 +66,14 @@
     const caption=el('span','hp24-notes-kicker',t('আপডেট তথ্য','Release notes'));
     const title=el('span','hp24-notes-title','Hisab Pro '+NEW);title.id='hp24-notes-title';
     titles.append(caption,title);
-    const badge=el('span','hp24-notes-badge',t('বর্তমান · 023','Current · 023'));
+    const badge=el('span','hp24-notes-badge',t('বর্তমান · 024','Current · 024'));
     header.append(titles,badge);
     const content=el('div','hp24-notes-current');
-    content.append(el('h3','',t('Update 023: নতুন কাজগুলো','Update 023: new tools')),list([
-      ['দ্রুত হিসাব','Fast entry','নোট থেকে খসড়া, এক জায়গায় খোঁজ, আর নাম ধরে খরচ ভাগ।','Draft from notes, search across records, and divide expenses by name.'],
-      ['হিসাব যাচাই','Review your finances','তারিখ তুলনা, ক্যাশের অনুমান, CSV মিলানো, মাসশেষ ও পরিবর্তনের ইতিহাস।','Date comparisons, cash projections, CSV matching, month-end review and change history.'],
-      ['রসিদ ও ব্যাকআপ','Receipts and backup','লেনদেনে রসিদ, ঐচ্ছিক পাসওয়ার্ড-সুরক্ষিত ব্যাকআপ।','Add a receipt to a transaction and optionally protect backups with a password.'],
-      ['রমজান ও রূপ','Ramadan and appearance','রোজা, সাহরি/ইফতার, তসবিহ এবং পছন্দের মেনু ও চেহারা।','Fasting, suhoor and iftar, tasbih, and optional menu and appearance styles.'],
-    ]));
+    content.append(el('h3','',t('Update 024: কাজ ও সেভ সহজ','Update 024: clearer actions and saving')),list([
+ ['সেভ দেখা যায়','Visible Save','মূল ফর্মগুলোর নিচে সেভ ও বাতিল আলাদা করে দেখা যায়।','Primary forms keep Save and Cancel visible below their fields.'],
+ ['হোমের দরকারি কাজ','Essential Home actions','একই হোমে আয়, খরচ, মেস ও রিপোর্ট সামনে।','The same Home design with income, expenses, rent and reports up front.'],
+ ['শুধু দরকারি টুল','Only essential tools','অতিরিক্ত টুল স্ক্রিন থেকে সরেছে। সেভ করা রেকর্ড মুছিনি।','Secondary tools are removed from the interface. Existing records are preserved.'],
+]));
     root.append(header,content);
     return root;
   }
@@ -107,7 +112,7 @@
     details.addEventListener('toggle',()=>{if(details.isConnected)historyOpen=details.open;});
     details.append(el('summary','',t('আগের আপডেটগুলো','Earlier releases')));
     const body=el('div','hp24-notes-history-body');
-    for(const [caption,items] of [['Updates 020–021 · Hisab Pro v2.3.1',update020],['Update 019 · Hisab Pro v2.2.1',update019],['Update 018 · Hisab Pro v2.2',update018]]){
+    for(const [caption,items] of [['Update 023 · Hisab Pro v2.4',update023],['Updates 020–021 · Hisab Pro v2.3.1',update020],['Update 019 · Hisab Pro v2.2.1',update019],['Update 018 · Hisab Pro v2.2',update018]]){
       const previous=el('article','hp24-notes-previous');
       previous.append(el('h3','',caption),list(items));
       body.append(previous);

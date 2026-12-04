@@ -36,6 +36,7 @@
   scope.querySelector('.hp27-dock-current').textContent=activeName();
  }
  function mount(){
+  return; // keep the saved bar style, but remove extra picker from the clean Settings screen
   if(api.ui()?.view!=='settings'||main.querySelector('[data-hp20-screen]')){panelOpen=false;return;}
   const existing=main.querySelector('[data-hp27-dock-settings]');
   if(existing){sync(existing);return;}

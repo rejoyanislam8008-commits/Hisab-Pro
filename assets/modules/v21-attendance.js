@@ -367,15 +367,16 @@
  function attachLegacyPreview(){
    const form=document.querySelector('#modal-root #entity-form[data-kind="attendance"]');
    if(!form||form.querySelector('[data-at20-legacy]'))return;
+   const scrollFields=form.querySelector('[data-hp28-fields]');
    const footer=form.querySelector('.form-actions')?.parentElement;
-   if(!footer)return;
+   if(!scrollFields&&!footer)return;
    const c={t:hub.t,esc:hub.esc,money:(x,cur)=>typeof app.money==='function'?app.money(x)+(cur?' '+cur:''):String(x)+(cur?' '+cur:'')};
    const panel=document.createElement('section');
    panel.className='field full hp20-at20-legacy-preview';panel.setAttribute('data-at20-legacy','');panel.setAttribute('data-hisab15','');
    panel.innerHTML='<div class="hp20-at20-title"><h3>'+c.esc(c.t('দিনের হিসাব','Day breakdown'))+'</h3>'+
      (typeof window.HisabPrint19?.open==='function'?'<button type="button" class="hp20-link" data-at20-print>'+c.esc(c.t('সেভ করা দিনের PDF','Saved day PDF'))+'</button>':'')+
      '</div><div data-at20-legacy-live aria-live="polite"></div>';
-   footer.before(panel);
+   if(scrollFields)scrollFields.append(panel);else footer.before(panel);
    const live=panel.querySelector('[data-at20-legacy-live]');
    const read=k=>form.elements.namedItem(k)?.value;
    function refresh(){

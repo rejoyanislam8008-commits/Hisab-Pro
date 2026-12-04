@@ -18,6 +18,8 @@
     down:'<path d="M12 4v16m-6-6 6 6 6-6"/>',
     save:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M4 10h16m-5 5h3M7 6V4h10v2"/>',
     note:'<path d="M14 3H6v18h12V8Zm0 0v5h4m-9 4h6m-6 4h6"/>',
+    ledger:'<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10h18m-5 5h2"/>',
+    rent:'<path d="m3 10 9-7 9 7M5 9v12h14V9M10 21v-7h4v7"/>',
     report:'<path d="M5 20v-5m7 5V9m7 11V4"/>',
     attendance:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4m8-4v4m-7 9 2 2 4-4"/>'
   };
@@ -93,19 +95,54 @@
     if(!home||!balance||home.dataset.hp18) return;
     home.dataset.hp18='true';
     const summary=home.querySelector('.hp16-summary'), graph=home.querySelector('.hp16-graph'), quick=home.querySelector('.hp16-quick');
-    const t=api.totals(api.ui().month), curr=api.state().profile.currency;
-    const month=api.ui().month;
-    const rows=(api.state().transactions||[]).filter(r=>r.date?.startsWith(month)&&['income','expense'].includes(r.type)&&(!api.txnCurrency20||api.txnCurrency20(r)===curr)).sort((a,b)=>a.date.localeCompare(b.date)).slice(-60);
-    const summaryLabels=['এই মাসের আয়','এই মাসের খরচ','এই মাসের সঞ্চয়'];
-    const vals=[t.totalIncome,t.expenses,t.savings];
+    const state=api.state(),day=api.todayDate(),month=day.slice(0,7),curr=state.profile.currency;
+    const tr=(bn,en)=>window.HisabLanguage14?.t?.(bn,en)??bn;
+    const cash=m=>{
+      const math=window.HisabWallet20,core=window.HisabHome24;
+      if(math&&core)return core.cash(state,m,day,math,api.txnCurrency20);
+      const totals=api.totals(m);
+      return {income:totals.income,expenses:totals.expenses,savings:totals.savings,digits:curr==='KWD'?3:2,rows:[]};
+    };
+    const t=cash(month),rows=t.rows.slice(-60),fmt=new Intl.NumberFormat(tr('bn-BD','en-GB'),{maximumFractionDigits:t.digits});
+    const summaryLabels=[tr('এই মাসে টাকা এসেছে','Money in this month'),tr('এই মাসে খরচ','Spending this month'),tr('সঞ্চয়ে জমা (নিট)','Net saved this month')];
+    const vals=[t.income,t.expenses,t.savings];
     summary?.querySelectorAll(':scope>div').forEach((tile,i)=>{
       tile.insertAdjacentHTML('afterbegin',icon(['up','down','save'][i]));
       tile.querySelector('span').textContent=summaryLabels[i];
       const amount=tile.querySelector('strong');
-      amount.textContent=new Intl.NumberFormat('bn-BD',{maximumFractionDigits:2}).format(Number(vals[i])||0)+' ';
+      amount.textContent=fmt.format(Number(vals[i])||0)+' ';
       amount.append(text('small',curr));
     });
-    for(const node of [quick,graph]){if(node)home.append(node);}
+    if(quick){
+      quick.dataset.hp28Quick='';quick.dataset.hisab15='';
+      const actions=[['data-modal="transaction" data-type="income"','up',tr('আয় যোগ','Add income')],
+        ['data-modal="transaction" data-type="expense"','down',tr('খরচ যোগ','Add expense')],
+        ['data-hp20-open="rent"','rent',tr('মেসের হিসাব','Mess rent')],
+        ['data-nav="reports"','report',tr('রিপোর্ট','Reports')]];
+      quick.innerHTML=actions.map(([action,g,label])=>'<button type="button" '+action+'>'+icon(g)+'<span></span></button>').join('');
+      [...quick.querySelectorAll('button > span')].forEach((n,i)=>{n.textContent=actions[i][2];});
+    }
+    if(graph){
+      const months=Array.from({length:6},(_,i)=>api.monthShift(month,i-5)), values=months.map(cash);
+      const peak=Math.max(0,...values.flatMap(x=>[x.income,x.expenses]));
+      const units=[...graph.querySelectorAll('.hp16-bar-unit')];
+      units.forEach((unit,i)=>{
+        const v=values[i];if(!v)return;
+        for(const [idx,[direction,n]] of [['income',v.income],['expense',v.expenses]].entries()){
+          const bar=unit.querySelector('.hp16-bar.'+direction);if(!bar)continue;
+          bar.style.height=String(peak&&n>0?Math.max(2,n*100/peak):0)+'%';
+          const label=(idx===0?summaryLabels[0]:summaryLabels[1])+' · '+months[i]+' · '+fmt.format(n)+' '+curr;
+          bar.setAttribute('aria-label',label);bar.title=label;
+        }
+        const label=unit.querySelector(':scope > span');
+        if(label)label.textContent=new Intl.DateTimeFormat(tr('bn-BD','en-GB'),{month:'short',timeZone:'UTC'}).format(new Date(months[i]+'-15T12:00:00Z'));
+      });
+      const area=graph.querySelector('.hp16-chart-area');
+      area?.classList.toggle('empty',peak===0);
+      const old=area?.querySelector('.hp16-chart-empty');
+      if(peak)old?.remove();
+      else if(area&&!old)area.append(text('div',tr('খাতায় আয় বা খরচ লিখলে এখানে দেখা যাবে।','Record income or an expense to see it here.'),'hp16-chart-empty'));
+    }
     const blank=home.querySelector('.hp16-empty');if(blank)blank.insertAdjacentHTML('afterbegin',icon('note'));
     const label=balance.querySelector('.hp16-balance-label');
     if(label) {
@@ -123,7 +160,7 @@
     const slots=[['ledger','reports','রিপোর্ট','report'],['prayer','attendance','হাজিরা','attendance']];
     for(const [old,dest,label,pic] of slots){
       const b=bar.querySelector('[data-nav="'+old+'"]');
-      if(b){b.dataset.nav=dest;b.innerHTML=icon(pic);b.append(text('span',label));}
+      if(b){const n=window.HisabLanguage14?.t?.(label,dest==='ledger'?'Ledger':'Attendance')??label;b.dataset.nav=dest;b.innerHTML=icon(pic);b.append(text('span',n));b.setAttribute('aria-label',n);}
     }
     const view=api.ui().view;
     const current=['home','reports','attendance'].includes(view)?view:'more';

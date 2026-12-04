@@ -80,3 +80,16 @@ html.hp18 #app-main .hp25-wallets .hp25-wallet-form :is(input,select),.hp25-wall
 .hp25-wallets .hp25-wallet-record-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:6px}
 .hp25-wallets .hp25-wallet-manage{border-top:1px solid var(--w25-border);margin-top:10px;padding-top:7px}
 .hp25-wallets .hp25-wallet-manage .hp25-wallet-note{margin-bottom:6px;font-weight:700}
+
+/* 024: frequent actions stay on the card; keep save separate from scrolling fields. */
+.hp25-wallets .hp25-wallet-card .hp25-wallet-record-actions{margin-top:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.hp25-wallets .hp25-wallet-form[data-hp25-form]{display:grid;gap:8px;min-width:0}
+.hp25-wallets [data-hp25-wallet-formbox]{scroll-margin-block-start:10px}
+.hp25-wallets .hp25-wallet-form-body{min-width:0;max-block-size:min(48vh,25rem);max-block-size:min(48dvh,25rem);overflow-y:auto;padding:4px 3px 8px;scroll-padding-block:8px}
+.hp25-wallets .hp25-wallet-form-body :is(input,select){scroll-margin-block:8px}
+.hp25-wallets .hp25-wallet-form .hp25-wallet-submitbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(65px,auto);gap:8px;margin:0;padding-top:8px;border-top:1px solid var(--w25-border)}
+html.hp18 #app-main .hp25-wallets .hp25-wallet-submitbar button,.hp25-wallets .hp25-wallet-submitbar button{min-height:48px}
+html.hp18 #app-main .hp25-wallets .hp25-wallet-submitbar button[type=submit],.hp25-wallets .hp25-wallet-submitbar button[type=submit]{font-size:14px;font-weight:850}
+@media(max-height:470px){
+  .hp25-wallets .hp25-wallet-form-body{max-block-size:36vh;max-block-size:36dvh}
+}

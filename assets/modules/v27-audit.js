@@ -37,7 +37,7 @@ function record(prior,next){
   if(entries.length)hub.save(KEY,[...entries.reverse(),...read().filter(e=>now-e.at<=AGE)].slice(0,LIMIT));
  }catch{} // Do not block a completed financial save if the optional history cannot save.
 }
-window.HisabAudit23={record,validEvents};
+window.HisabAudit23={validEvents}; // Preserve backup validation without adding invisible background audit records.
 hub.register({id:'audithistory',title:['কী বদলেছে','Change history'],summary:['লেনদেন, ট্রান্সফার ও ওয়ালেটের সাম্প্রতিক পরিবর্তন।','Recent changes to transactions, transfers and wallets.'],noMonth:true,mount(host,c){
  const kinds={transaction:['লেনদেন','Transaction'],transfer:['ট্রান্সফার','Transfer'],wallet:['ওয়ালেট','Wallet']};
  const labels={add:['যোগ','Added'],edit:['সম্পাদনা','Edited'],remove:['সরানো','Removed']};
