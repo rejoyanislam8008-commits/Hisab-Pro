@@ -61,11 +61,22 @@
     }
     return result;
   }
-  window.HisabPersonalAlarm=Object.freeze({getNext:()=>nextFrom(request('status'))});
+  let pendingDraft=null;
+  function openDraft(input){
+    if(typeof bridge()?.set!=='function'||!input||typeof input.title!=='string'||typeof input.date!=='string'||typeof input.time!=='string')return false;
+    const title=input.title.trim(),date=input.date,time=input.time,target=civilTarget(date,time),now=Date.now();
+    if(!title||title.length>80||!target||target<=now||target-now>366*86400000)return false;
+    pendingDraft={title,date,time};
+    if(window.location?.hash==='#hisab-015-alarms')hub.paint?.();
+    else hub.open?.('alarms');
+    return true;
+  }
+  window.HisabPersonalAlarm=Object.freeze({getNext:()=>nextFrom(request('status')),openDraft});
   const publishChange=()=>window.dispatchEvent(new Event('hisab:personal-alarm-changed'));
   let lastCleanup=null;
   function mount(container,ctx){
     const {t,esc}=ctx;
+    const prepared=pendingDraft;pendingDraft=null;
     const initial=request('status');
     if(lastCleanup){lastCleanup();lastCleanup=null;}
     if(!initial||initial.ok!==true){
@@ -76,7 +87,7 @@
         +'</p></section>';
       return;
     }
-    let state=initial, editing=null, feedback='', draft=null;
+    let state=initial, editing=null, feedback='', draft=prepared?{...prepared,enabled:true,tone:'system'}:null;
     let previewTone='', previewText='', previewTime=0, nextPreviewCheck=0;
     const toneReady=initial.toneVersion===18;
     const names={dawn:t('ভোরের ঝংকার','Dawn chimes'),crystal:t('স্ফটিক ঘণ্টা','Crystal bells'),pulse:t('তালের স্পন্দন','Focus pulse'),system:t('ফোনের অ্যালার্ম টোন','Phone alarm tone')};

@@ -3,7 +3,7 @@
   'use strict';
   const api=window.HisabProAPI, hook=window.HisabProV17;
   if(!api||!hook)return;
-  const NEW='v2.3.2';
+  const NEW='v2.4';
   const t=(bn,en)=>window.HisabLanguage14?.t?.(bn,en)??(document.documentElement.lang==='en'?en:bn);
   const canonical=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();
   const labels=(...strings)=>new Set(strings.map(canonical));
@@ -60,13 +60,14 @@
     const caption=el('span','hp24-notes-kicker',t('আপডেট তথ্য','Release notes'));
     const title=el('span','hp24-notes-title','Hisab Pro '+NEW);title.id='hp24-notes-title';
     titles.append(caption,title);
-    const badge=el('span','hp24-notes-badge',t('বর্তমান · 022','Current · 022'));
+    const badge=el('span','hp24-notes-badge',t('বর্তমান · 023','Current · 023'));
     header.append(titles,badge);
     const content=el('div','hp24-notes-current');
-    content.append(el('h3','',t('Update 022: সহজ ব্যবহার','Update 022: simpler navigation')),list([
-      ['পরিষ্কার হোম','Cleaner Home','হোমে টুলের বড় তালিকা নেই; মেনুতে বিষয় অনুযায়ী টুল খুঁজুন।','The large tool list is off Home. Browse tools by category in Menu.'],
-      ['টুলের পাশে সাহায্য','Help in context','কাজ শুরু করতে প্রতিটি টুলে ছোট সাহায্য আছে।','Short, practical help is available beside each tool.'],
-      ['স্ক্রলে নিচের মেনু','Bottom bar on scroll','হোম ও অন্য স্ক্রিনে নিচে স্ক্রল করলে বার সরবে, উপরে ফিরলে দেখা যাবে।','The bar moves away on a downward scroll and comes back on an upward scroll across screens.'],
+    content.append(el('h3','',t('Update 023: নতুন কাজগুলো','Update 023: new tools')),list([
+      ['দ্রুত হিসাব','Fast entry','নোট থেকে খসড়া, এক জায়গায় খোঁজ, আর নাম ধরে খরচ ভাগ।','Draft from notes, search across records, and divide expenses by name.'],
+      ['হিসাব যাচাই','Review your finances','তারিখ তুলনা, ক্যাশের অনুমান, CSV মিলানো, মাসশেষ ও পরিবর্তনের ইতিহাস।','Date comparisons, cash projections, CSV matching, month-end review and change history.'],
+      ['রসিদ ও ব্যাকআপ','Receipts and backup','লেনদেনে রসিদ, ঐচ্ছিক পাসওয়ার্ড-সুরক্ষিত ব্যাকআপ।','Add a receipt to a transaction and optionally protect backups with a password.'],
+      ['রমজান ও রূপ','Ramadan and appearance','রোজা, সাহরি/ইফতার, তসবিহ এবং পছন্দের মেনু ও চেহারা।','Fasting, suhoor and iftar, tasbih, and optional menu and appearance styles.'],
     ]));
     root.append(header,content);
     return root;

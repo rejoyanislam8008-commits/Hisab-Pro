@@ -1,0 +1,55 @@
+/* Update 023 • Ramadan fields, private tracker and compact offline timetable. */
+.hp27-roza{display:grid;gap:12px;min-width:0}
+.hp27-roza [hidden]{display:none!important}
+.hp27-roza label{display:grid;gap:4px;min-width:0}
+.hp27-roza .hp20-actions{margin:.45rem 0 0}
+.hp27-roza-fields{display:grid;gap:9px;min-width:0}
+.hp27-roza-fields .hp20-actions,.hp27-roza-fields .hp20-note{grid-column:1/-1}
+.hp27-roza-progress progress{display:block;width:100%;height:8px;margin:7px 0 10px;
+  accent-color:var(--h20-good,#16704f)}
+.hp27-roza-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0}
+.hp27-roza-stats>div{background:var(--h20-panel,#f4e7d5);border:1px solid var(--h20-edge,#cbb397);
+  padding:7px 9px;border-radius:12px;min-width:0}
+.hp27-roza-stats dt{font-size:.75rem;font-weight:680;line-height:1.35;color:var(--h20-muted,#584737)}
+.hp27-roza-stats dd{font-variant-numeric:tabular-nums;font-weight:880;font-size:1.25rem;line-height:1.12;margin:4px 0 0}
+.hp27-roza :is([data-state="fasted"],[data-state="qaza_done"]){--hp27-rz-state:var(--h20-good,#096747)}
+.hp27-roza [data-state="qaza_due"]{--hp27-rz-state:var(--h20-bad,#a83730)}
+.hp27-roza [data-state="exempt"]{--hp27-rz-state:var(--h20-accent,#805014)}
+.hp27-roza-stats dd,.hp27-roza-state{color:var(--hp27-rz-state,var(--h20-muted,#584737))}
+.hp27-roza-state{display:inline-block;line-height:1.25;font-weight:780;font-size:.73rem;
+  border-radius:.55rem;background:var(--h20-panel,#f4e7d5);padding:4px 6px;overflow-wrap:anywhere}
+.hp27-roza .hp27-roza-message.is-error{color:var(--h20-bad,#a83730)}
+.hp27-roza-heading{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:5px 8px}
+.hp27-roza-heading h2{margin:0}
+.hp27-roza-heading .hp20-actions{margin:0}
+.hp27-roza-scroll{max-width:100%;overflow:auto;overscroll-behavior-inline:contain;border-radius:10px}
+.hp27-roza-scroll:focus-visible{outline:2px solid var(--h20-accent,#805014);outline-offset:3px}
+.hp27-roza-table{min-width:305px;table-layout:fixed}
+.hp27-roza-table th:nth-child(1){width:28%}
+.hp27-roza-table th:nth-child(2){width:28%}
+.hp27-roza-table th:nth-child(3),.hp27-roza-table th:nth-child(4){width:14%}
+.hp27-roza-table th:nth-child(5){width:16%}
+.hp27-roza-table.hp27-roza-table time,.hp27-roza-table small{display:block}
+.hp27-roza-table td:nth-child(3),.hp27-roza-table td:nth-child(4){
+  font-variant-numeric:tabular-nums;font-weight:710;white-space:nowrap}
+.hp27-roza-table td button{min-height:34px;padding:4px 5px;border:1px solid var(--h20-edge,#cbb397);
+  border-radius:8px;color:var(--h20-ink,#251c15);background:var(--h20-panel,#f4e7d5);font-weight:760;font-size:.72rem}
+.hp27-roza-today{background:color-mix(in srgb,var(--h20-accent,#805014) 13%,transparent)}
+.hp27-roza-today small{color:var(--h20-accent,#805014);font-weight:850}
+.hp27-roza-daynum{display:inline-block;font-variant-numeric:tabular-nums;
+  font-weight:850;color:var(--h20-accent,#805014);margin-inline-end:.25em}
+.hp27-roza table th[scope="row"] time{display:inline}
+.hp27-roza [data-roza-copy]{margin-top:8px;width:100%;min-height:120px}
+@media(min-width:620px){
+  .hp27-roza-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hp27-roza-fields label:has(textarea){grid-column:1/-1}
+  .hp27-roza-stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+.hp27-roza-reminders ul{display:grid;gap:6px;margin:.5rem 0;padding:0;list-style:none}
+.hp27-roza-reminders li{display:flex;justify-content:space-between;align-items:center;gap:7px;flex-wrap:wrap;
+  border:1px solid var(--h20-edge,#cbb397);border-radius:.7rem;padding:7px 9px}
+.hp27-roza-reminders li p{margin:0}
+.hp27-roza-reminders li button{min-height:38px;padding:.4rem .55rem;border:1px solid var(--h20-edge,#cbb397);
+  border-radius:.55rem;background:var(--h20-panel,#f4e7d5);color:var(--h20-ink,#251c15);font-weight:730}
+.hp27-roza-reminder-inline{margin-top:.7rem;padding-top:.42rem;border-top:1px solid var(--h20-edge,#cbb397)}
+.hp27-roza-reminder-inline .hp20-actions:empty{display:none}

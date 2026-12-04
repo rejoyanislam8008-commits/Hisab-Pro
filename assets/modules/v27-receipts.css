@@ -1,0 +1,12 @@
+/* Receipt thumbnails are on demand and never included in browser printouts. */
+.hp27-receipt{box-sizing:border-box;min-width:0;color:var(--ink,#251c15);font-size:13px;line-height:1.45}
+.hp27-receipt :is([hidden]){display:none!important}
+details.hp27-receipt{border:1px solid var(--outline,#cfb599);border-radius:10px;padding:4px 8px}
+.hp27-receipt summary{min-height:44px;padding:9px 2px;font-weight:800;cursor:pointer;overflow-wrap:anywhere}
+.hp27-receipt .hp20-card{margin-bottom:8px}
+.hp27-receipt .hp27-receipt-note{margin:5px 0;color:var(--muted,#594738);overflow-wrap:anywhere}
+.hp27-receipt-actions{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap;margin:7px 0}
+.hp27-receipt-actions button{min-height:44px;white-space:normal;overflow-wrap:anywhere;border:1px solid var(--outline,#cfb599);color:var(--ink,#251c15);background:var(--panel,#f4e8d7);border-radius:8px;padding:4px 8px}
+.hp27-receipt :is(summary,button):focus-visible{outline:2px solid var(--accent,#88551f);outline-offset:2px}
+.hp27-receipt img{display:block;max-width:100%;max-height:65vh;object-fit:contain;margin:6px auto;border-radius:6px}
+@media print{.hp27-receipt,[data-hp27-receipt],[data-hp27-receipt-box]{display:none!important}}

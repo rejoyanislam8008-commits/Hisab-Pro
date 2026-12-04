@@ -5,7 +5,14 @@
   if (!hub) return;
 
   const KEY = 'rent.v1';
-  let requestedTab='month';
+  let requestedTab='month',paymentDraft=null;
+  function openPaymentDraft(residentId,amount){
+    if(!allowedId(residentId)||!isMoney(amount)||amount<=0)return false;
+    const s=hub.db(KEY,null),today=hub.today?.()||window.HisabProAPI?.todayDate?.();
+    const m=typeof today==='string'?today.slice(0,7):'';
+    if(!monthValid(m)||!validate(s)||!s.residents.some(p=>p.id===residentId&&!p.archived)||!lookup(getMonth(s,m),residentId))return false;
+    paymentDraft={residentId,amount,month:m};return openTab('month');
+  }
   function openTab(tab) {
     if(!['month','members','invoices'].includes(tab))return false;
     requestedTab=tab;
@@ -217,6 +224,8 @@
     let month = monthValid(ctx.month || '') ? ctx.month : now().slice(0,7);
     let editor = null, splitDraft = null, feedback = '', showCopy = false, activeTab = requestedTab, revealPayment = '', search = '';
     requestedTab='month';
+    let prepared=paymentDraft;paymentDraft=null;
+    if(prepared){month=prepared.month;editor={kind:'payment',id:prepared.residentId,pid:''};}
     const invoicePanels=new Set();
     let editorTrigger=null;
     const read = () => {
@@ -355,7 +364,7 @@
       } else if (kind==='payment' && p && record) {
         const old=record.payments.find(q=>q.id===pid);
         title=(old?tr('পেমেন্ট সম্পাদনা','Edit payment'):tr('পেমেন্ট লিখুন','Record payment'))+' · '+esc(displayName(record.name,p.id));
-        fields=amountInput('কত দিয়েছেন (SAR)','Amount received (SAR)','amount',old?(old.amount/100).toFixed(2):'',true)
+        fields=amountInput('কত দিয়েছেন (SAR)','Amount received (SAR)','amount',old?(old.amount/100).toFixed(2):prepared?.residentId===id?(prepared.amount/100).toFixed(2):'',true)
           +(!old&&total(record).outstanding>0?'<div class="hp20-actions">'+btn('fill-due','বাকি পুরো অঙ্ক বসান','Use full amount due',id)+'</div>':'')
           +field(tr('দেওয়ার তারিখ','Date paid'),'date',old?.date||now(),'date','required')
           +'<label class="hp20-rent-field"><span>'+tr('পেমেন্টের মাধ্যম','Payment method')+'</span><select name="method">'
@@ -735,9 +744,9 @@
         return save(s,'পেমেন্ট সরানো হয়েছে।','Payment removed.');
       }
     });
-    render();
+    render(!!prepared);prepared=null;
   }
   hub.register({id:'rent',title:['মেসের হিসাব','Shared rent'],summary:['রুমভাড়া, কিস্তি ও বাকি — নাম ধরে','Room rent, installments and balances by resident'],glyph:'⌂',noMonth:true,mount,validateStorage:(key,data)=>key===KEY&&validate(data)});
-  window.HisabRent15=Object.freeze({key:KEY,validate,summary,openTab});
+  window.HisabRent15=Object.freeze({key:KEY,validate,summary,openTab,openPaymentDraft});
   if (typeof module==='object' && module.exports) module.exports={halalas,monthValid,dateValid,total,rollup,eachShare,bootstrap,priorDue,blank,withCharge,validate,planSplit,applySplit,summaryFor,phoneOf,createInvoice};
 })();

@@ -100,6 +100,6 @@ document.addEventListener('click',e=>{
  else{month=monthShift(month,Number(found.dataset.hp20Month));paint();}
 },true);
 window.addEventListener('popstate',()=>{api.render();if(!getRoute())lastFocus?.focus({preventScroll:true});});
-window.Hisab15={register,t,esc,db,save,open,leave,paint,uid,prefix,knownKeys:()=>[...owned],listFeatures:()=>ids().map(id=>features.get(id)).map(({id,title,summary})=>({id,title,summary})),renderLinks:links,icon};
+window.Hisab15={register,t,esc,db,save,open,leave,paint,uid,prefix,knownKeys:()=>[...owned],listFeatures:()=>ids().map(id=>features.get(id)).map(({id,title,summary})=>({id,title,summary})),renderLinks:links,icon,hasSeen:id=>seen().includes(id)};
 document.addEventListener('DOMContentLoaded',()=>api.render(),{once:true});
 })();

@@ -38,7 +38,7 @@
    // The monthly override, including an explicit zero, takes precedence as in Budget.
    const byMonth=obj(state.budgets), setting=Number(own(byMonth,month)?byMonth[month]:state.profile?.monthlyBudget);
    const spend=Number(obj(amounts).expenses);
-   const budget=Number.isFinite(setting)&&setting>0&&Number.isFinite(spend)&&spend>setting?{limit:setting,spent:spend,over:Math.round((spend-setting)*100)/100}:null;
+   const budget=Number.isFinite(setting)&&setting>0&&Number.isFinite(spend)&&spend>=setting*.8?{limit:setting,spent:spend,stage:spend>setting?'over':spend>=setting?'full':'near',over:Math.round(Math.max(0,spend-setting)*100)/100}:null;
    return {due,budget,currency:plainCode(state.profile?.currency),count:due.length+(budget?1:0)};
  }
  function currentFinance(){
@@ -184,8 +184,8 @@
    const bills=f.due.slice(0,24).map(b=>'<li><span><strong>'+esc(b.name||t('মাসিক বিল','Monthly bill'))+'</strong><small>'+
         esc(t('বাকি · ','Unpaid · ')+asDate(b.date))+'</small></span><strong>'+esc(money(b.amount,f.currency))+'</strong></li>').join('');
    const more=f.due.length>24?'<p class="hp24-alert-note">'+esc(t('আরও বাকি বিল: ','More due bills: ')+num(f.due.length-24))+'</p>':'';
-   const budget=f.budget?'<article class="hp24-alert-card"><h4>'+esc(t('চলতি মাসের বাজেট ছাড়িয়েছে','This month is over budget'))+'</h4><p>'+
-        esc(t('সীমার চেয়ে বেশি খরচ: ','Spending above budget: ')+money(f.budget.over,f.currency))+'</p><div class="hp24-alert-actions">'+
+   const budget=f.budget?'<article class="hp24-alert-card"><h4>'+esc(f.budget.stage==='over'?t('চলতি মাসের বাজেট ছাড়িয়েছে','This month is over budget'):f.budget.stage==='full'?t('বাজেটের সীমা ছুঁয়েছে','Budget limit reached'):t('বাজেটের ৮০% বা বেশি ব্যবহার হয়েছে','At least 80% of the budget used'))+'</h4><p>'+
+        esc(f.budget.stage==='over'?t('সীমার চেয়ে বেশি খরচ: ','Spending above budget: ')+money(f.budget.over,f.currency):money(f.budget.spent,f.currency)+' / '+money(f.budget.limit,f.currency))+'</p><div class="hp24-alert-actions">'+
         button('data-hp24-tool','budget',t(...toolLabels.budget))+'</div></article>':'';
    return '<section class="hp24-alert-list"><h3>'+esc(t('হিসাবের সতর্কতা','Finance alerts'))+'</h3><p class="hp24-alert-note">'+
      esc(t('এই তালিকা বাকি বিল ও বাজেট দেখায়; এটি ফোনে আসা নোটিফিকেশনের ইতিহাস নয়।','See outstanding bills and budget alerts here. This is not your phone’s notification history.'))+'</p>'+

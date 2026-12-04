@@ -1,0 +1,11 @@
+/* Scopes optional close tools to the existing Hisab Pro screen. */
+[data-hp20-feature="monthclose"] .hp23-close-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-block:8px}
+[data-hp20-feature="monthclose"] .hp23-close-metrics>div{border:1px solid var(--h20-edge);background:var(--h20-panel);border-radius:12px;min-width:0;padding:8px;display:grid;gap:3px}
+[data-hp20-feature="monthclose"] .hp23-close-metrics small{color:var(--h20-muted);line-height:1.35}
+[data-hp20-feature="monthclose"] .hp23-close-metrics strong{color:var(--h20-ink);font-size:1.1rem;font-variant-numeric:tabular-nums}
+[data-hp20-feature="monthclose"] :is([data-close23-form],.hp23-close-details[open]){display:grid;gap:8px;min-width:0}
+[data-hp20-feature="monthclose"] .hp23-close-details summary{min-height:36px}
+[data-hp20-feature="monthclose"] .hp23-close-list{margin:6px 0;padding-inline-start:21px;display:grid;gap:6px;font-size:.85rem;overflow-wrap:anywhere}
+[data-hp20-feature="monthclose"] [data-close23-delta]{min-height:20px;font-weight:700}
+[data-hp20-feature="monthclose"] .hp23-statement-rows{max-height:340px;max-height:min(52dvh,340px);overflow:auto;overscroll-behavior:contain}
+@media(min-width:550px){[data-hp20-feature="monthclose"] .hp23-close-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}

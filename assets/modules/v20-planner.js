@@ -438,6 +438,21 @@
  hub.register({id:'planner',title:['মাসের খরচের প্ল্যান','Monthly spending plan'],summary:['ওয়ালেটে এখন কত আর দিনে কত খরচ করা যাবে দেখুন।','See wallet cash now and a suggested daily spending amount.'],glyph:'◈',mount:renderPlanner});
  hub.register({id:'salary',title:['বেতন মিলিয়ে দেখুন','Check your pay'],summary:['পাওয়ার কথা কত, পেয়েছেন কত, আর বাকি কত দেখুন।','Compare expected pay, received pay and what is still due.'],glyph:'≋',mount:renderSalary});
  hub.register({id:'bills',title:['বিল ক্যালেন্ডার','Bill calendar'],summary:['বিল, কিস্তি ও ইনভয়েস তারিখ ধরে দেখুন।','See bills, installments and invoices by date.'],glyph:'▦',mount:listBills});
+ window.HisabPlanner23={
+  plan(today,days){
+   if(!valid(today)||![7,15,30,60].includes(days))return null;
+   const until=addDays(today,days-1),month=monthOf(today),months=[...new Set(Array.from({length:days},(_,i)=>monthOf(addDays(today,i))))];
+   const s=window.HisabProAPI.state(),p=hub.db('paydayPlan',{}),receipts=hub.db('salaryReceipts',[]);
+   const rows=commitments(s,months,today,true);
+   for(const m of months){
+    const date=p[m]?.date;
+    if(!valid(date)||date<today||date>until||monthOf(date)!==m)continue;
+    const amount=salaryDetails(s,m,receipts,today).total.unreceived;
+    if(amount>0)rows.push({name:hub.t('এখনো না-পাওয়া বেতন','Pay not yet received'),date,currency:currency(s),amount,direction:'in',kind:'expectedPay'});
+   }
+   return {cash:cashWallets(s,today).values,rows};
+  }
+ };
  document.addEventListener('DOMContentLoaded',()=>reconcileReminders(true),{once:true});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reconcileReminders(true);});
  document.addEventListener('click',e=>{if(e.target.closest?.('[data-action="bill-toggle"],[data-action="delete-bill"],[data-v13="apply-rule"],[data-v15][data-id]'))setTimeout(()=>reconcileReminders(),0);},true);

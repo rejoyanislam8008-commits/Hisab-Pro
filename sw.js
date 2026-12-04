@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hisab-pro-v2.3.2-022-simple-menu';
+const CACHE_NAME = 'hisab-pro-v2.4-023-source';
 const MODULES = ['11','12','121','122','13','131','132','14','15','16','17','18'];
 const FILES = [
   './','./index.html','./styles.css','./app.js','./manifest.webmanifest',
@@ -11,6 +11,7 @@ const FILES = [
   './assets/modules/v24-alerts.css','./assets/modules/v24-notes.css','./assets/modules/v24-print.css','./assets/modules/v24-polish.css','./assets/modules/v24-alerts.js','./assets/modules/v24-notes.js','./assets/modules/v24-print.js',
   './assets/modules/v25-attendance.css','./assets/modules/v25-mobile.css','./assets/modules/v25-wallet.css','./assets/modules/v25-shortcuts.js','./assets/modules/v25-wallet.js',
   './assets/modules/v26-menu.js','./assets/modules/v26-menu.css',
+  './assets/modules/v27-tools.js','./assets/modules/v27-audit.js','./assets/modules/v27-backup-crypto.js','./assets/modules/v27-money.js','./assets/modules/v27-roza.js','./assets/modules/v27-compare.js','./assets/modules/v27-close.js','./assets/modules/v27-receipts.js','./assets/modules/v27-dock.js','./assets/modules/v27-appearance.js','./assets/modules/v27-quick-capture.js','./assets/modules/v27-tools.css','./assets/modules/v27-roza.css','./assets/modules/v27-compare.css','./assets/modules/v27-close.css','./assets/modules/v27-receipts.css','./assets/modules/v27-dock.css','./assets/modules/v27-appearance.css',
   ...MODULES.flatMap(n=>['./assets/modules/v'+n+'.js','./assets/modules/v'+n+'.css'])
 ];
 self.addEventListener('install',event=>{

@@ -5,12 +5,12 @@ const api=window.HisabProAPI,hub=window.Hisab15,dash=window.HisabDashboard20,hoo
 if(!api||!hub||!dash?.toolCatalog||!hook)return;
 const {t,esc}=hub;
 const groups=[
- ['daily','প্রতিদিনের হিসাব','Everyday money',['core-ledger','core-wallets','core-find','quickhisab','core-calculator','core-market']],
+ ['daily','প্রতিদিনের হিসাব','Everyday money',['core-ledger','core-wallets','smartnote','globalsearch','receipts','core-find','quickhisab','splitsettle','core-calculator','core-market']],
  ['work','কাজ ও বেতন','Work and pay',['core-attendance','autoattendance','salary','core-jobmanager']],
  ['bills','মেস, বিল ও সঞ্চয়','Rent, bills and savings',['rent','bills','core-bills','core-debts','core-budget','core-goals','planner','core-familyhub']],
  ['business','ব্যবসা ও দেশে টাকা','Business and remittances',['core-business','receivable','remit']],
- ['time','সময় ও মনে করিয়ে দেওয়া','Time and reminders',['alarms','core-prayer','core-notifications']],
- ['data','রিপোর্ট ও সেটিংস','Reports and settings',['report','core-reports','backup','core-backup','privacy','core-settings','core-customize']]
+ ['time','সময় ও মনে করিয়ে দেওয়া','Time and reminders',['alarms','core-prayer','roza','tasbih','core-notifications']],
+ ['data','রিপোর্ট ও সেটিংস','Reports and settings',['report','compare','core-reports','monthclose','audithistory','backup','core-backup','privacy','core-settings','core-customize']]
 ];
 // Short descriptions also serve as searchable alternatives. Help says what to do first.
 const words={
@@ -47,6 +47,7 @@ const words={
  'core-customize':['হোম ও পছন্দের টুল','Home and favorite tools','হোমের সারাংশ আর মেনুর প্রিয় টুল সাজান।','Arrange Home summaries and Menu favorites.']
 };
 const wordsFor=tool=>words[tool.id]||[...tool.title,...(tool.summary||[])];
+const new23=new Set(['smartnote','globalsearch','splitsettle','tasbih','roza','compare','monthclose','receipts','financehealth','cashahead','audithistory']);
 function normalize(s){return String(s||'').normalize('NFC').toLocaleLowerCase().replace(/[–—/.,:]+/g,' ').replace(/\s+/g,' ').trim();}
 function render(host,old=[]){
  if(!host||host.querySelector('[data-hp26-menu]'))return;
@@ -62,7 +63,7 @@ function render(host,old=[]){
   const [bn,en,db,de]=wordsFor(tool);
   const action=tool.action?'data-action="'+esc(tool.action)+'"':tool.route?'data-nav="'+esc(tool.route)+'"':'data-hp20-open="'+esc(tool.id)+'"';
   return '<button type="button" class="hp26-tool" '+action+' data-hp26-tool data-search="'+esc(normalize([id,bn,en,db,de,...tool.title].join(' ')))+'">'+
-   '<span class="hp26-tool-icon">'+icon(tool)+'</span><span><b>'+esc(t(bn,en))+'</b>'+(short||!db?'':'<small>'+esc(t(db,de))+'</small>')+'</span><span class="hp26-chevron" aria-hidden="true">›</span></button>';
+   '<span class="hp26-tool-icon">'+icon(tool)+'</span><span><b>'+esc(t(bn,en))+(new23.has(id)&&!hub.hasSeen?.(id)?'<small class="hp27-new">NEW</small>':'')+'</b>'+(short||!db?'':'<small>'+esc(t(db,de))+'</small>')+'</span><span class="hp26-chevron" aria-hidden="true">›</span></button>';
  }
  page.innerHTML='<header class="hp26-menu-head"><h2>'+esc(t('কোন কাজ করবেন?','What do you want to do?'))+'</h2><label>'+esc(t('টুল খুঁজুন','Find a tool'))+'<input type="search" maxlength="80" placeholder="'+esc(t('যেমন: ভাড়া, হাজিরা, PDF','Try rent, attendance or PDF'))+'" data-hp26-search></label></header>'+
    (favorites.length?'<details class="hp26-menu-group hp26-favorites" data-hp26-favorites><summary>'+esc(t('পছন্দের টুল','Favorites'))+' <span>'+esc(new Intl.NumberFormat(document.documentElement.lang==='en'?'en':'bn').format(favorites.length))+'</span></summary><div class="hp26-tools">'+favorites.map(id=>row(id,true)).join('')+'</div></details>':'')+

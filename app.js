@@ -125,7 +125,13 @@
   let state=validate(load());
   const ui={view:'home',month:todayMonth(),selectedDate:todayDate(),filter:'all',search:'',calc:'0',modal:null};
   let deferredInstall=null,toastTimer=null;
-  const save = () => {try{localStorage.setItem(KEY,JSON.stringify(state))}catch(err){console.warn(err);showToast('স্টোরেজ পূর্ণ। ব্যাকআপ নিয়ে জায়গা খালি করুন।')}};
+  function commitRecordStore(next){
+    let prior=null;
+    try{if(window.HisabAudit23?.record)prior=localStorage.getItem(KEY);}catch(_){}
+    localStorage.setItem(KEY,JSON.stringify(next));
+    try{window.HisabAudit23?.record(prior,next);}catch(_){}
+  }
+  const save = () => {try{commitRecordStore(state)}catch(err){console.warn(err);showToast('স্টোরেজ পূর্ণ। ব্যাকআপ নিয়ে জায়গা খালি করুন।')}};
   const showToast = msg => {const t=$('#toast');t.textContent=msg;t.classList.add('visible');clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('visible'),3400)};
   const currency = () => state.profile.currency;
   const walletCurrency20 = id => {
@@ -141,7 +147,7 @@
     if(!fields.length||fields.some(k=>!allowed.includes(k)||!Array.isArray(changes[k])))throw new Error('Invalid wallet update');
     const next={...state,...changes};
     // Write the complete record first; a storage failure leaves in-memory and saved state unchanged.
-    localStorage.setItem(KEY,JSON.stringify(next));
+    commitRecordStore(next);
     for(const k of fields)state[k]=changes[k];
     return true;
   };
