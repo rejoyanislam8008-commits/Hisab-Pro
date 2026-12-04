@@ -217,15 +217,6 @@ function rentCard(host) {
     (hasRent?'<button type="button" class="hp21-plain-button" data-hp20-open="rent">'+e(t('মেসের হিসাব খুলুন','Open Mess accounts'))+' <span aria-hidden="true">›</span></button>':'');
   return node;
 }
-function toolbar(host) {
-  let bar=host.querySelector('.hp21-home-toolbar');
-  if(!bar){
-    bar=document.createElement('div');bar.className='hp21-home-toolbar';bar.dataset.hisab15='';
-    host.prepend(bar);
-  }
-  bar.innerHTML='<span>'+e(t('হোম ড্যাশবোর্ড','Home dashboard'))+'</span><button type="button" data-nav="customize" class="hp21-outline-button">'+iconSvg('settings')+e(t('হোম সাজান','Customize Home'))+'</button>';
-  return bar;
-}
 function identify(node) {
   if(node.matches('.hp16-hero,.welcome-row'))return 'welcome';
   if(node.matches('.hp16-balance,.salary-hero'))return 'wallet';
@@ -262,95 +253,14 @@ const previewSymbols={
   notifications:'<path d="M18 10a6 6 0 1 0-12 0c0 5-2 6-2 6h16s-2-1-2-6zm-8 9a2 2 0 0 0 4 0"/>'
 };
 const corePreviewIcon=id=>previewSymbols[id]?'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+previewSymbols[id]+'</svg>':controlsSvg;
-const pinSvg='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 3 6 6-3 1-3 4v3l-2 2-4-4-5 5m5-5-4-4 2-2h3l4-3z"/></svg>';
-function activeTool(root) {
-  const route=root.querySelector('[data-hp20-feature]')?.dataset.hp20Feature;
-  if(route)return toolCatalog().find(x=>x.id===route);
-  return toolCatalog().find(x=>x.id==='core-'+api.ui()?.view&&!x.action&&x.route!=='customize');
-}
 function decorate(root){
-  if(!root)return;
-  const tool=activeTool(root);
-  const selector='[data-hp25-feature-actions]';
-  const existing=root.querySelector(selector);
-  if(!tool){existing?.remove();return;}
-  const feature=root.querySelector('[data-hp20-feature]');
-  const anchor=feature?feature.querySelector('.hp20-screen-head'):root.querySelector('.page-heading,.hp25-wallet-hero,.v12-page-head,.hp15-business-banner');
-  const prefs=load(),shown=prefs.visibleTools.includes(tool.id),pinned=prefs.pins.includes(tool.id);
-  const toolsName=t('ড্যাশবোর্ডে দেখান','Show on dashboard');
-  const wrap=existing||document.createElement('div');
-  wrap.dataset.hp25FeatureActions=tool.id;wrap.dataset.hisab15='';
-  const key=tool.id+':'+shown+':'+pinned+':'+document.documentElement.lang;
-  if(existing?.dataset.hp25State===key)return;
-  wrap.dataset.hp25State=key;
-  wrap.innerHTML='<button type="button" data-hp25-set="show" aria-pressed="'+shown+'">'+controlsSvg+e(shown?t('ড্যাশবোর্ড থেকে লুকান','Hide from dashboard'):toolsName)+'</button>'
-    +'<button type="button" data-hp25-set="pin" aria-pressed="'+pinned+'">'+pinSvg+e(pinned?t('পিন খুলুন','Unpin'):t('উপরে পিন করুন','Pin to top'))+'</button>';
-  if(!existing){if(anchor)anchor.after(wrap);else root.prepend(wrap);}
+  root?.querySelector('[data-hp25-feature-actions]')?.remove();
 }
-function nextAlarm(){
-  try{
-    const a=window.HisabPersonalAlarm?.getNext?.();
-    return a&&Number.isSafeInteger(a.when)&&a.when>Date.now()&&typeof a.label==='string'?a:null;
-  }catch{return null;}
-}
-function countdown(when,now=Date.now(),lang=document.documentElement.lang){
-  const rem=Math.max(0,Math.ceil((when-now)/1000));
-  const fmt=new Intl.NumberFormat(lang==='en'?'en-GB':'bn-BD',{minimumIntegerDigits:2,useGrouping:false});
-  return [Math.floor(rem/3600),Math.floor(rem/60)%60,rem%60].map(n=>fmt.format(n)).join(':');
-}
-function describe(tool,month,alarm,prefs){
-  if(tool.id==='alarms')return alarm?[t('পরের অ্যালার্ম','Next alarm')+' · '+alarm.label, countdown(alarm.when)]:[t('সক্রিয় অ্যালার্ম নেই','No active alarm registered')];
-  if(tool.id==='rent'&&!prefs.hidden.includes('rentSummary')){
-    const r=readRent(month);
-    if(r?.outstanding!=null)return [monthCaption(month),t('বাকি ভাড়া: ','Rent due: ')+currencyValue(r.outstanding,'SAR')];
-  }
-  if(tool.id==='autoattendance'||tool.id==='core-attendance'){
-    const s=summary(month);
-    if(s.hours!=null)return [monthCaption(month),format(s.hours)+' '+t('ঘণ্টা রেকর্ড হয়েছে','hours recorded')];
-  }
-  if(tool.id==='core-wallets'){
-    const rows=Array.isArray(api.state?.()?.wallets)?api.state().wallets:[];
-    return [t('মুদ্রাভিত্তিক ব্যালেন্স ও ট্রান্সফার','Currency balances and transfers'),format(rows.length)+' '+t('ওয়ালেট','wallets')];
-  }
-  return [tool.summary?t(...tool.summary):t('টুলটি খুলুন','Open this tool')];
-}
-let previewTimer=0, lastAlarmCheck=0, observedAlarm=null, alarmKnown=false;
-function drawAlarmPreview(){
-  const copy=main()?.querySelector('[data-hp25-alarm-label]'),counter=main()?.querySelector('[data-hp25-alarm-count]');
-  if(!counter||!copy||document.hidden)return;
-  const now=Date.now();
-  if(!alarmKnown||now-lastAlarmCheck>=5000||(observedAlarm?.when<=now)){
-    lastAlarmCheck=now;alarmKnown=true;observedAlarm=nextAlarm();
-  }
-  copy.textContent=observedAlarm?t('পরের অ্যালার্ম','Next alarm')+' · '+observedAlarm.label:t('সক্রিয় অ্যালার্ম নেই','No active alarm registered');
-  const stamp=observedAlarm?countdown(observedAlarm.when,now):'';
-  if(counter.textContent!==stamp)counter.textContent=stamp;
-  counter.hidden=!observedAlarm;
-}
-function previewGroup(host,prefs,bar){
-  host.querySelector('.hp25-previews')?.remove();
-  clearInterval(previewTimer);previewTimer=0;
-  const map=new Map(toolCatalog().map(x=>[x.id,x])),visible=orderedTools(prefs,[...map.keys()],true);
-  if(!visible.length)return;
-  const month=monthValue(),clock=visible.includes('alarms');
-  const cards=document.createElement('section');cards.className='hp25-previews';cards.dataset.hisab15='';
-  cards.setAttribute('aria-label',t('আপনার রাখা ড্যাশবোর্ড কার্ড','Your dashboard cards'));
-  cards.innerHTML=visible.map(id=>{
-    const tool=map.get(id),title=e(t(...tool.title)),isAlarm=id==='alarms',a=describe(tool,month,null,prefs);
-    const route=tool.action?'data-action="'+e(tool.action)+'"':tool.route?'data-nav="'+e(tool.route)+'"':'data-hp20-open="'+e(id)+'"';
-    return '<button class="hp25-preview" type="button" '+route+'><span class="hp25-preview-icon">'+
-      (tool.route?corePreviewIcon(tool.route):hub.icon(id))+'</span><span class="hp25-preview-copy"><b>'+title+'</b><small'+(isAlarm?' data-hp25-alarm-label':'')+'>'+e(a[0])+'</small>'+
-      (isAlarm?'<span class="hp25-preview-clock" aria-live="off" data-hp25-alarm-count hidden></span>':(a[1]?'<strong>'+e(a[1])+'</strong>':''))+'</span><span class="hp25-preview-tail" aria-hidden="true">'+(prefs.pins.includes(id)?pinSvg:'›')+'</span></button>';
-  }).join('');
-  bar.after(cards);
-  if(clock){drawAlarmPreview();previewTimer=window.setInterval(drawAlarmPreview,1000);}
-}
-window.addEventListener('hisab:personal-alarm-changed',()=>{alarmKnown=false;drawAlarmPreview();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){alarmKnown=false;drawAlarmPreview();}});
 function paintHome(root) {
   const host=root.querySelector('.hp16-home');
   if(!host)return;
-  const prefs=load(), bar=toolbar(host);
+  const prefs=load();
+  for(const clutter of host.querySelectorAll('.hp21-home-toolbar,.hp25-previews,.hp20-entry.hp20-home'))clutter.remove();
   attendanceCard(host);
   if(!prefs.hidden.includes('rentSummary'))rentCard(host);
   const groups=new Map();
@@ -361,10 +271,8 @@ function paintHome(root) {
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push(element);
   }
-  if(host.firstElementChild!==bar)host.prepend(bar);
   // Group known blocks in the configured order; any unknown blocks remain visible and untouched.
   for(const key of prefs.order)for(const node of groups.get(key)||[])host.append(node);
-  previewGroup(host,prefs,bar);
 }
 let draft=null,lastView='',tip='',filter='';
 const arrayAt=(rows, id)=>rows.indexOf(id);
@@ -388,10 +296,11 @@ function applyFilter(root,query) {
 function setup(root, focusId) {
   if(!root)return;
   if(!draft)draft=clone(load());
+  const pickerOpen=root.querySelector('.hp26-picker')?.open===true;
   const catalog=toolCatalog(),map=new Map(catalog.map(f=>[f.id,f])),available=[...map.keys()];
   const items=draft.order.map((id,i)=>'<li><label class="hp21-toggle"><input type="checkbox" data-hp21-section-toggle="'+e(id)+'"'+(draft.hidden.includes(id)?'':' checked')+'><span>'+e(t(...sections[id]))+'</span></label>'+arrows('section',id,i,draft.order.length,t(...sections[id]))+'</li>').join('');
   const ordered=orderedTools(draft,available),pinned=ordered.filter(id=>draft.pins.includes(id)),unpinned=ordered.filter(id=>!draft.pins.includes(id));
-  const pinCaption=t('পিন','Pin'),showCaption=t('দেখান','Show');
+  const pinCaption=t('আগে রাখুন','Pin first'),showCaption=t('পছন্দে রাখুন','Favorite');
   const toolList=ordered.map(id=>{
     const f=map.get(id),caption=t(...f.title),group=draft.pins.includes(id)?pinned:unpinned,shown=draft.visibleTools.includes(id);
     return '<li class="hp21-tool-row" data-hp21-search="'+e(f.title.join(' '))+'"><strong>'+e(caption)+'</strong>'+
@@ -399,11 +308,11 @@ function setup(root, focusId) {
       '<label class="hp21-toggle"><input type="checkbox" data-hp21-pin-toggle="'+e(id)+'" aria-label="'+e(pinCaption+': '+caption)+'"'+(draft.pins.includes(id)?' checked':'')+'><span>'+e(pinCaption)+'</span></label></div>'+
       arrows('tool',id,group.indexOf(id),group.length,caption)+'</li>';
   }).join('');
-  root.innerHTML='<section class="hp21-config" data-hisab15 data-hp21-config><header class="hp21-config-head"><a href="#" data-hp21-home class="hp21-plain-button">‹ '+e(t('হোমে ফিরুন','Back to Home'))+'</a><span class="hp20-kicker">HISAB PRO · 020</span><h1>'+e(t('নিজের মতো হোম সাজান','Make Home yours'))+'</h1><p>'+e(t('কার্ড বা টুল সাজালে হিসাব বদলায় না। সেটিংস থেকে এই পেজ সব সময় খুলতে পারবেন।','Rearranging Home does not change your records. You can always reopen this page from Settings.'))+'</p><button type="submit" form="hp21-dashboard-form" class="hp21-save-btn hp21-save-top">'+e(t('সাজানো সেভ করুন','Save arrangement'))+'</button></header>'+
+  root.innerHTML='<section class="hp21-config" data-hisab15 data-hp21-config><header class="hp21-config-head"><a href="#" data-hp21-home class="hp21-plain-button">‹ '+e(t('হোমে ফিরুন','Back to Home'))+'</a><span class="hp20-kicker">HISAB PRO · 022</span><h1>'+e(t('হোম ও পছন্দের টুল সাজান','Customize Home and favorites'))+'</h1><p>'+e(t('কার্ড বা টুল সাজালে হিসাব বদলায় না। সেটিংস থেকে এই পেজ সব সময় খুলতে পারবেন।','Rearranging Home does not change your records. You can always reopen this page from Settings.'))+'</p><button type="submit" form="hp21-dashboard-form" class="hp21-save-btn hp21-save-top">'+e(t('সাজানো সেভ করুন','Save arrangement'))+'</button></header>'+
     '<form id="hp21-dashboard-form"><fieldset class="hp21-card"><legend>'+e(t('হোমের অংশগুলো','Home sections'))+'</legend><p class="hp21-data-note">'+e(t('টিক সরালে অংশ লুকাবে। তীর দিয়ে উপর-নিচে নিন। মেসের সারাংশ শুধু চাইলে চালু করুন।','Uncheck to hide a section. Use arrows to move it. Turn on the Mess summary only if you want it.'))+'</p><ol class="hp21-controls-list">'+items+'</ol></fieldset>'+
-    '<fieldset class="hp21-card"><legend>'+e(t('হোমে কোন টুল থাকবে','Choose your Home tools'))+'</legend><p class="hp21-data-note">'+e(t('দেখান চালু করলে আলাদা প্রিভিউ কার্ড আসবে। পিন করা কার্ড আগে থাকবে। সব টুল মেনুতে থাকবে।','Show adds a separate preview card. Pinned cards appear first. Every tool remains available in the menu.'))+'</p>'+
+    '<details class="hp21-card hp26-picker"'+((focusId?.startsWith('tool:')||focusId?.startsWith('show:')||focusId?.startsWith('pin:')||filter||pickerOpen)?' open':'')+'><summary>'+e(t('মেনুতে পছন্দের টুল','Favorite tools in Menu'))+'</summary><p class="hp21-data-note">'+e(t('‘পছন্দে রাখুন’ চালু করলে মেনুর পছন্দের তালিকায় আসবে, হোমে নয়। ‘আগে রাখুন’ দিলে তালিকার শুরুতে থাকবে।','Favorite adds a shortcut in Menu, not on Home. Pin first moves it to the start of that list.'))+'</p>'+
     '<label class="hp21-tool-search">'+e(t('টুল খুঁজুন','Find a tool'))+'<input type="search" aria-label="'+e(t('টুল খুঁজুন','Search tools'))+'" data-hp21-filter maxlength="100" value="'+e(filter)+'"></label>'+
-    '<ol class="hp21-controls-list hp21-all-tools">'+toolList+'</ol><p class="hp21-data-note" data-hp21-no-results hidden>'+e(t('কোনো টুল মেলেনি।','No matching tools.'))+'</p></fieldset>'+
+    '<ol class="hp21-controls-list hp21-all-tools">'+toolList+'</ol><p class="hp21-data-note" data-hp21-no-results hidden>'+e(t('কোনো টুল মেলেনি।','No matching tools.'))+'</p></details>'+
     '<p class="hp21-config-status" role="status" aria-live="polite">'+e(tip)+'</p><div class="hp21-config-actions"><button type="submit" class="hp21-save-btn">'+e(t('সাজানো সেভ করুন','Save arrangement'))+'</button><button type="button" class="hp21-outline-button" data-hp21-reset>'+e(t('আগের মতো করুন','Restore defaults'))+'</button></div></form></section>';
   applyFilter(root,filter);
   if(focusId)Array.from(root.querySelectorAll('[data-hp21-move],[data-hp21-pin-toggle],[data-hp21-show-toggle],[data-hp21-section-toggle],[data-hp21-reset]')).find(el=>!el.disabled&&[
@@ -420,13 +329,12 @@ function paint() {
   lastView=view;
   // On feature overlays, the hub may leave api.ui().view set to its underlying Home or Settings.
   decorate(root);
-  if(view!=='home'||root.querySelector('[data-hp20-screen]')){clearInterval(previewTimer);previewTimer=0;}
   if(root.querySelector('[data-hp20-screen]'))return;
   if (view==='home') paintHome(root);
   else if(view==='customize') setup(root);
   else if(view==='settings'&&!root.querySelector('.hp21-settings-link')){
     const node=document.createElement('div');node.className='hp21-settings-link';node.dataset.hisab15='';
-    node.innerHTML='<button data-nav="customize" type="button" class="hp21-outline-button">'+iconSvg('settings')+e(t('হোম ড্যাশবোর্ড সাজান','Customize Home dashboard'))+'</button>';
+    node.innerHTML='<button data-nav="customize" type="button" class="hp21-outline-button">'+iconSvg('settings')+e(t('হোম ও পছন্দের টুল','Home and favorites'))+'</button>';
     const target=root.querySelector('.hp19-language')||root.querySelector('.page-heading');
     if(target)target.after(node);else root.prepend(node);
   }
@@ -444,22 +352,7 @@ function changeVisibility(prefs,id,action){
   }
   return normalize(next);
 }
-document.addEventListener('click',event=>{
-  const btn=event.target.closest?.('[data-hp25-set]'),wrap=btn?.closest('[data-hp25-feature-actions]');
-  const root=main(),tool=root&&activeTool(root);
-  if(!tool||tool.id!==wrap?.dataset.hp25FeatureActions)return;
-  event.preventDefault();event.stopPropagation();
-  const action=btn.dataset.hp25Set;
-  if(!['show','pin'].includes(action))return;
-  try{
-    const newPrefs=changeVisibility(load(),tool.id,action);
-    hub.save(KEY,newPrefs);
-    decorate(root);
-    wrap.querySelector('[data-hp25-set="'+action+'"]')?.focus({preventScroll:true});
-    api.toast?.(newPrefs.visibleTools.includes(tool.id)?t('ড্যাশবোর্ডে দেখা যাবে।','Visible on dashboard.'):t('ড্যাশবোর্ড থেকে লুকানো হয়েছে।','Hidden from dashboard.'));
-  }catch(error){api.toast?.(t('পরিবর্তন সেভ করা যায়নি।','Could not save this change.'));console.warn(error);}
-},true);
-window.HisabDashboard20={decorate,changeVisibility,countdown};
+window.HisabDashboard20={decorate,changeVisibility,toolCatalog,orderedTools,corePreviewIcon};
 const previous=hook.onRender;
 hook.onRender=function(...args){const result=previous?.apply(this,args);paint();return result;};
 document.addEventListener('click',event=>{

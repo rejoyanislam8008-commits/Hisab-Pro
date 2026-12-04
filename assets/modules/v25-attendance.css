@@ -63,3 +63,35 @@
 html.hp18.hp17-ready #entity-form[data-kind="attendance"]>.field.full:last-child{
   position:sticky;bottom:0;z-index:2;background:var(--paper,#fff8ee);padding:5px 0 2px;
 }
+
+/* Update 022: primary steps first; supporting details stay within these work screens. */
+.hp20-screen:is([data-hp20-feature="planner"],[data-hp20-feature="salary"]) .hp22-work-key,
+.hp20-screen .hp22-work-metrics{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+}
+.hp20-screen[data-hp20-feature="salary"] .hp22-work-key>.hp20-card:last-child{grid-column:1/-1}
+.hp20-screen .hp22-work-key>.hp20-card:first-child,
+.hp20-screen[data-hp20-feature="salary"] .hp22-work-key>.hp20-card:last-child{
+  border-color:var(--h20-accent);
+}
+.hp20-screen .hp22-work-forecast{background:var(--h20-panel)}
+.hp20-screen .hp22-work-forecast strong,.hp20-screen .hp22-work-metrics .hp20-card strong{display:block;color:var(--h20-ink);font-variant-numeric:tabular-nums}
+.hp20-screen .hp22-work-forecast strong{font-size:clamp(13px,4.5vw,22px)}
+.hp20-screen :is(.hp22-work-receipt,.hp22-work-fold)>:last-child{margin-block-end:0}
+.hp20-screen :is(.hp22-work-receipt,.hp22-work-fold form)>.hp20-actions{margin-top:8px}
+.hp22-work-fold summary{
+  min-height:42px;
+  padding:9px 1px;
+  font-weight:790;
+  line-height:1.42;
+  cursor:pointer;
+  box-sizing:border-box;
+}
+.hp22-work-fold summary:focus-visible{outline:2px solid var(--h20-accent,var(--accent,#805014));outline-offset:2px;border-radius:7px}
+.hp22-work-fold .hp20-at20-chip{margin-inline-start:5px;white-space:nowrap}
+.hp22-at-routine-form{display:grid;gap:8px;min-width:0}
+.hp20-screen[data-hp20-feature="autoattendance"] :is([data-at16="day"],[data-at22-routine]){scroll-margin-top:84px}
+.hp20-screen[data-hp20-feature="autoattendance"] .hp20-at20-metrics.hp20-at20-day-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:320px){
+  .hp20-screen .hp22-work-receipt .hp22-work-metrics{grid-template-columns:minmax(0,1fr)}
+}

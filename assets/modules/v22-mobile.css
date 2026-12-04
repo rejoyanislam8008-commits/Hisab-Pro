@@ -19,9 +19,15 @@ html.hp18.hp17-ready .topbar .brand-tagline {
 html.hp18.hp17-ready #bottom-nav {
  transition:transform 215ms cubic-bezier(.25,.7,.25,1), opacity 150ms ease;
 }
-html.hp18.hp17-ready #bottom-nav.hp22-nav-away:not(:focus-within) {
+html.hp18.hp17-ready #bottom-nav.hp22-nav-away {
  transform:translate3d(-50%,calc(100% + 48px + env(safe-area-inset-bottom)),0)!important;
  opacity:0;pointer-events:none;
+}
+html.hp18.hp17-ready #bottom-nav.hp22-nav-modal {
+ visibility:hidden!important;pointer-events:none!important;
+}
+@media(prefers-reduced-motion:reduce){
+ html.hp18.hp17-ready #bottom-nav {transition:none!important}
 }
 html.hp18.hp17-ready #app-main {min-inline-size:0;max-inline-size:100%}
 html.hp18.hp17-ready #app-main :is(.page-heading,.hp15-head,.hp16-prayer-title,.hp20-screen-head,button,input,select,textarea) {

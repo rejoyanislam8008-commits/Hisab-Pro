@@ -70,3 +70,13 @@ html.hp18 #app-main .hp25-wallets .hp25-wallet-form :is(input,select),.hp25-wall
   .hp25-wallet-grid,.hp25-wallet-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
   .hp25-wallet-fields>p{grid-column:1/-1}
 }
+
+/* 022: a short next-step guide and one keyboard-native disclosure per wallet. */
+.hp25-wallets .hp25-wallet-guide{display:grid;gap:8px;min-width:0;padding:10px 12px;border:1px solid var(--w25-border);border-radius:13px;background:var(--w25-sub)}
+.hp25-wallets .hp25-wallet-guide .hp25-wallet-note{margin:0}
+.hp25-wallets .hp25-wallet-empty{padding:3px 4px}
+.hp25-wallets .hp25-wallet-card-options{border-top:1px solid var(--w25-border);margin-top:8px;padding-top:2px}
+.hp25-wallets .hp25-wallet-card-options>summary{min-height:44px;box-sizing:border-box;padding:10px 2px;font-size:13px;font-weight:800;color:var(--w25-accent);cursor:pointer;overflow-wrap:anywhere}
+.hp25-wallets .hp25-wallet-record-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:6px}
+.hp25-wallets .hp25-wallet-manage{border-top:1px solid var(--w25-border);margin-top:10px;padding-top:7px}
+.hp25-wallets .hp25-wallet-manage .hp25-wallet-note{margin-bottom:6px;font-weight:700}

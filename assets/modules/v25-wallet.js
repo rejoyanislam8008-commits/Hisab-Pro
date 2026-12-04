@@ -173,22 +173,63 @@ const reasonField=optional=>'<label>'+esc(optional?t('নোট (ঐচ্ছি
 const walletOpts=(m,selected)=>[...m.values()].map(w=>'<option value="'+esc(w.id)+'" '+(selected===w.id?' selected':'')+'>'+caption(w)+'</option>').join('');
 const walletPick=(name,bn,en,m,selected)=>'<label>'+esc(t(bn,en))+'<select name="'+name+'" required>'+walletOpts(m,selected)+'</select></label>';
 const kindNames=[['cash','নগদ','Cash'],['bank','ব্যাংক','Bank'],['mobile','মোবাইল ওয়ালেট','Mobile wallet'],['other','অন্যান্য','Other']];
+const expandedWallets=new Set();
+let walletOrigin=null;
+function focusWalletOrigin(){
+  if(!walletOrigin)return;
+  const origin=walletOrigin;walletOrigin=null;
+  if(origin.element?.isConnected){origin.element.focus?.({preventScroll:true});return;}
+  const wrap=document.querySelector('[data-hp25-wallets]');
+  if(!wrap)return;
+  const buttons=[...wrap.querySelectorAll('button[data-hp25-wallet]')];
+  const button=buttons.find(b=>b.dataset.hp25Wallet===origin.action&&(b.dataset.walletId||'')===origin.id);
+  const disclosure=button?.closest('details');
+  if(disclosure&&!disclosure.open)disclosure.open=true;
+  (button||buttons.find(b=>b.dataset.hp25Wallet==='new'))?.focus?.({preventScroll:true});
+}
 function view(main){
   const s=state(),v=snapshot(s,today());
   const totals=[...v.groups].map(([code,u])=>'<div data-wallet20-print-row="currency"><span data-wallet20-print-name>'+esc(code)+'</span><strong data-wallet20-print-amount>'+esc(money(u,code))+'</strong></div>').join('');
   const cards=[...v.wallets.values()].map(w=>{
     const enabled=typeof api.commitWallet20==='function';
-    const edit=action('edit','নাম ও ধরন বদলান','Edit name and type',w.id);
-    const adjust=action('adjust','ব্যালেন্স সংশোধন','Adjust balance',w.id);
-    const trash=canDelete(s,w)?action('remove','খালি ওয়ালেট সরান','Remove empty wallet',w.id):'';
-    return '<article class="hp25-wallet-card" data-wallet20-print-row="wallet"><header><div><small>'+esc(t(...(kindNames.find(x=>x[0]===w.kind)||kindNames[3]).slice(1)))+'</small><h2 data-wallet20-print-name>'+esc(w.name)+'</h2></div><span class="hp25-wallet-code">'+w.currency+'</span></header><p class="hp25-wallet-balance" data-wallet20-print-amount>'+esc(money(v.balances.get(w.id),w.currency))+'</p><p class="hp25-wallet-note">'+esc(t('শুরুর ব্যালেন্স: ','Opening balance: ')+money(w.opening,w.currency))+'</p><div class="hp25-wallet-actions">'+action('income','আয় যোগ','Add income',w.id)+action('expense','খরচ যোগ','Add expense',w.id)+(enabled?edit+adjust+trash:'')+'</div></article>';
+    const edit=action('edit','ওয়ালেটের নাম বা ধরন বদলান','Change wallet name or type',w.id);
+    const adjust=action('adjust','গরমিল হওয়া ব্যালেন্স ঠিক করুন','Correct a balance mismatch',w.id);
+    const trash=canDelete(s,w)?action('remove','খালি ওয়ালেট সরান','Remove empty wallet',w.id):'';
+    const options='<details class="hp25-wallet-card-options" data-hp25-wallet-panel="'+esc(w.id)+'"'+(expandedWallets.has(w.id)?' open':'')+'>'
+      +'<summary>'+esc(t('লেনদেন ও ওয়ালেটের কাজ','Transactions and wallet actions'))+'</summary>'
+      +'<div class="hp25-wallet-actions hp25-wallet-record-actions">'+action('income','পাওয়া টাকা লিখুন','Record money received',w.id,true)
+      +action('expense','খরচের টাকা লিখুন','Record money spent',w.id)+'</div>'
+      +(enabled?'<div class="hp25-wallet-manage"><p class="hp25-wallet-note">'+esc(t('ওয়ালেট পরিচালনা','Manage this wallet'))+'</p>'
+        +'<div class="hp25-wallet-actions">'+edit+adjust+trash+'</div></div>':'')+'</details>';
+    return '<article class="hp25-wallet-card" data-wallet20-print-row="wallet"><header><div><small>'+esc(t(...(kindNames.find(x=>x[0]===w.kind)||kindNames[3]).slice(1)))
+      +'</small><h2 data-wallet20-print-name>'+esc(w.name)+'</h2></div><span class="hp25-wallet-code">'+w.currency+'</span></header>'
+      +'<p class="hp25-wallet-balance" data-wallet20-print-amount>'+esc(money(v.balances.get(w.id),w.currency))+'</p>'
+      +'<p class="hp25-wallet-note">'+esc(t('শুরুর ব্যালেন্স: ','Opening balance: ')+money(w.opening,w.currency))+'</p>'+options+'</article>';
   }).join('');
   const newest=r=>r.slice().reverse().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,50);
   const moves=newest(v.moves).map(m=>'<li><strong>'+esc(m.from.name)+' → '+esc(m.to.name)+'</strong><p>'+esc(day(m.date))+' · '+esc(t('পাঠানো: ','Sent: ')+money(m.sent,m.from.currency))+' · '+esc(t('পাওয়া: ','Received: ')+money(m.received,m.to.currency))+(m.fee?(' · '+esc(t('ফি: ','Fee: ')+money(m.fee,m.from.currency))):'')+'</p>'+(m.note?'<p>'+esc(m.note)+'</p>':'')+'</li>').join('');
   const corrections=newest(v.corrections).map(m=>'<li><strong>'+esc(m.w.name)+' · '+(m.direction==='decrease'?'−':'+')+esc(money(m.units,m.w.currency))+'</strong><p>'+esc(day(m.date))+' · '+esc(m.note)+'</p></li>').join('');
   const warnings=v.warnings.size?'<p class="hp25-wallet-warning" role="status">'+esc(t('কিছু পুরোনো রেকর্ড মেলেনি। যে রেকর্ডে ওয়ালেট বা মুদ্রা নিশ্চিত নয়, তা আন্দাজ করে যোগ করা হয়নি; রেকর্ডগুলো মুছিনি।','Some old records need review. Entries with unverified wallets or currencies were not guessed; no records were deleted.'))+'</p>':'';
-  const saveControls=typeof api.commitWallet20==='function'?action('new','ওয়ালেট যোগ','Add wallet',null,true)+action('transfer','টাকা ট্রান্সফার','Transfer money'):('<p class="hp25-wallet-warning">'+esc(t('সম্পাদনার জন্য সম্পূর্ণ Update 020 ইনস্টল করুন।','Install the complete Update 020 to edit wallets.'))+'</p>');
-  main.innerHTML='<section class="hp25-wallets" data-hisab15 data-hp25-wallets><header class="hp25-wallet-hero"><div><span class="hp25-wallet-kicker">HISAB PRO</span><h1>'+esc(t('আমার ওয়ালেট','My wallets'))+'</h1><p>'+esc(t('প্রতিটি মুদ্রার ব্যালেন্স আলাদা। ভবিষ্যতের লেনদেন এবং হাতে না-পাওয়া বেতন এতে নেই।','Balances stay separate by currency. Future entries and unpaid salary are not included.'))+'</p></div><div class="hp25-wallet-totals">'+totals+'</div></header><div class="hp25-wallet-actions">'+saveControls+'<button type="button" class="hp25-wallet-button" data-nav="find">'+esc(t('লেনদেন খুঁজুন','Find transactions'))+'</button></div>'+warnings+'<div data-hp25-wallet-formbox hidden></div><div class="hp25-wallet-grid">'+cards+'</div><details class="hp25-wallet-history"><summary>'+esc(t('ট্রান্সফারের ইতিহাস','Transfer history'))+'</summary>'+(moves?'<ol>'+moves+'</ol>':'<p>'+esc(t('এখনও ট্রান্সফার নেই।','No transfers yet.'))+'</p>')+'</details><details class="hp25-wallet-history"><summary>'+esc(t('ব্যালেন্স সংশোধনের ইতিহাস','Balance adjustment history'))+'</summary>'+(corrections?'<ol>'+corrections+'</ol>':'<p>'+esc(t('এখনও সংশোধন নেই।','No adjustments yet.'))+'</p>')+'</details></section>';
+  const enabled=typeof api.commitWallet20==='function', count=v.wallets.size;
+  const saveControls=enabled
+    ?(count>=2?action('transfer','ওয়ালেটের মধ্যে টাকা সরানোর হিসাব','Record a transfer between wallets',null,true):'')
+      +action('new',count?'আরেকটি ওয়ালেট যোগ করুন':'প্রথম ওয়ালেট যোগ করুন',count?'Add a wallet':'Add your first wallet',null,count<2)
+    :'<p class="hp25-wallet-warning">'+esc(t('ওয়ালেট বদলাতে সম্পূর্ণ আপডেট ইনস্টল করুন।','Install the complete update to edit wallets.'))+'</p>';
+  const guide=count
+    ?t('টাকা পেলে বা খরচ করলে নিচে সংশ্লিষ্ট ওয়ালেটের “লেনদেন ও ওয়ালেটের কাজ” খুলুন।','When you receive or spend money, open Transactions and wallet actions below the right wallet.')
+    :t('হাতে নগদ, ব্যাংক বা মোবাইল অ্যাকাউন্ট আলাদা রাখতে প্রথম ওয়ালেট যোগ করুন।','Add your first wallet to keep track of cash, a bank account, or a mobile account.');
+  const empty=count?'':'<p class="hp25-wallet-empty hp25-wallet-note">'+esc(t('ওয়ালেট যোগ করলে তার ব্যালেন্স ও লেনদেনের কাজ এখানে আসবে।','After you add a wallet, its balance and transaction options will appear here.'))+'</p>';
+  main.innerHTML='<section class="hp25-wallets" data-hisab15 data-hp25-wallets><header class="hp25-wallet-hero"><div><span class="hp25-wallet-kicker">HISAB PRO</span><h1>'
+    +esc(t('আমার ওয়ালেট','My wallets'))+'</h1><p>'+esc(t('আজকের ব্যালেন্স মুদ্রা ধরে আলাদা। ভবিষ্যতের লেনদেন বা হাতে না-পাওয়া বেতন এতে নেই।','Today’s balances are separate by currency and exclude future transactions and unpaid salary.'))
+    +'</p></div>'+(totals?'<div class="hp25-wallet-totals">'+totals+'</div>':'')+'</header>'
+    +'<section class="hp25-wallet-guide" aria-label="'+esc(t('এরপর কী করবেন','What to do next'))+'"><p class="hp25-wallet-note">'+esc(guide)+'</p>'
+    +'<div class="hp25-wallet-actions">'+saveControls+(count?'<button type="button" class="hp25-wallet-button" data-nav="find">'+esc(t('পুরোনো লেনদেন খুঁজুন','Find a past transaction'))+'</button>':'')+'</div></section>'
+    +warnings+'<div data-hp25-wallet-formbox hidden></div>'+empty+'<div class="hp25-wallet-grid">'+cards+'</div>'
+    +'<details class="hp25-wallet-history"><summary>'+esc(t('ওয়ালেটের মধ্যে টাকা সরানোর ইতিহাস','Wallet transfer history'))+'</summary>'
+    +(moves?'<ol>'+moves+'</ol>':'<p>'+esc(t('এখনও দুই ওয়ালেটের মধ্যে টাকা সরানোর হিসাব নেই।','No transfers between wallets have been recorded.'))+'</p>')+'</details>'
+    +'<details class="hp25-wallet-history"><summary>'+esc(t('ব্যালেন্স ঠিক করার ইতিহাস','Balance adjustment history'))+'</summary>'
+    +(corrections?'<ol>'+corrections+'</ol>':'<p>'+esc(t('এখনও ব্যালেন্সের গরমিল ঠিক করা হয়নি।','No balance corrections have been recorded.'))+'</p>')+'</details></section>';
+
 }
 function cleanName(s){return str(s).trim().slice(0,55);}
 function canDelete(s,w){
@@ -214,15 +255,16 @@ function activeForm(kind,id){
     }else fields+='<p class="hp25-wallet-note">'+esc(t('মুদ্রা ও শুরুর ব্যালেন্স অপরিবর্তিত।','Currency and opening balance stay unchanged.'))+'</p>';
   }else if(kind==='transfer'){
     if(v.wallets.size<2){api.toast(t('ট্রান্সফারের জন্য অন্তত দুইটি ওয়ালেট লাগবে।','Add at least two wallets to transfer money.'));return;}
-    labels=['টাকা ট্রান্সফার','Transfer money'];
+    labels=['ওয়ালেটের মধ্যে টাকা সরানোর হিসাব','Record a transfer between wallets'];
     const ids=[...v.wallets.keys()];
     fields=walletPick('from','যে ওয়ালেট থেকে','From wallet',v.wallets,ids[0])+walletPick('to','যে ওয়ালেটে যাবে','To wallet',v.wallets,ids[1])+
       amountField('amount','পাঠানো টাকা','Amount sent',{extra:'data-hp25-unit="amount"'})+
       amountField('received','প্রাপকের ওয়ালেটে পাওয়া','Amount received',{extra:'data-hp25-unit="received"'})+
       amountField('fee','ফি (ঐচ্ছিক)','Fee (optional)',{value:'0',optional:true,extra:'data-hp25-unit="fee"'})+
-      dateField()+reasonField(true)+'<p class="hp25-wallet-note" data-hp25-transfer-hint></p>';
+      dateField()+reasonField(true)+'<p class="hp25-wallet-note" data-hp25-transfer-hint></p>'
+      +'<p class="hp25-wallet-note">'+esc(t('এটি শুধু হিসাব রাখে, কোনো ব্যাংক বা মোবাইল অ্যাকাউন্টে টাকা পাঠায় না।','This records a move only. It does not send money to any bank or mobile account.'))+'</p>';
   }else if(kind==='adjust'&&w){
-    labels=['ব্যালেন্স সংশোধন','Adjust balance'];
+    labels=['গরমিল হওয়া ব্যালেন্স ঠিক করুন','Correct a balance mismatch'];
     fields='<p class="hp25-wallet-note">'+caption(w)+' · '+esc(money(v.balances.get(w.id),w.currency))+'</p><label>'+esc(t('সংশোধনের ধরন','Adjustment direction'))+'<select name="direction"><option value="increase">'+esc(t('বাড়ান','Increase'))+'</option><option value="decrease">'+esc(t('কমান','Decrease'))+'</option></select></label>'+
       amountField('amount','পার্থক্যের পরিমাণ','Difference amount')+dateField()+reasonField(false)+'<p class="hp25-wallet-note">'+esc(t('এটি শুধু ওয়ালেটের ব্যালেন্স সংশোধন করে; নতুন আয় বা খরচ নয়।','This corrects the wallet balance only. It is not new income or an expense.'))+'</p>';
   }else return;
@@ -243,7 +285,7 @@ function preview(form){
    t('একই মুদ্রায় যেমন পাঠাবেন, প্রাপকের ওয়ালেটে ঠিক ততই যোগ হবে। ফি শুধু প্রেরকের ওয়ালেট থেকে যাবে।','Same currency: the amount sent is credited to the destination. The fee is paid only by the source wallet.');
 }
 function commit(patch){return api.commitWallet20(patch);}
-function success(){api.render();api.toast(t('সেভ হয়েছে।','Saved.'));}
+function success(){api.render();focusWalletOrigin();api.toast(t('সেভ হয়েছে।','Saved.'));}
 function removeWallet(id){
   const s=state(),w=snapshot(s,today()).wallets.get(id);
   if(!w||!canDelete(s,w)){api.toast(msg('existing'));return;}
@@ -352,11 +394,18 @@ hook.onRender=function(...args){const result=previous?.apply(this,args);paint();
 document.addEventListener('click',e=>{
  const btn=e.target.closest?.('[data-hp25-wallet]');if(!btn||!btn.closest('[data-hp25-wallets]'))return;
  const key=btn.dataset.hp25Wallet,id=btn.dataset.walletId;
- if(key==='cancel'){const box=formBox();box.hidden=true;box.replaceChildren();return;}
+ if(key==='cancel'){const box=formBox();if(box){box.hidden=true;box.replaceChildren();}focusWalletOrigin();return;}
  if(key==='income'||key==='expense'){api.openModal('transaction','',{type:key,walletId:id});return;}
+ walletOrigin={action:key,id:id||'',element:btn};
  if(key==='remove'){removeWallet(id);return;}
  activeForm(key,id);
 });
+document.addEventListener('toggle',e=>{
+ const node=e.target;
+ if(!node?.matches?.('details[data-hp25-wallet-panel]'))return;
+ const id=node.dataset.hp25WalletPanel;
+ if(node.open)expandedWallets.add(id);else expandedWallets.delete(id);
+},true);
 for(const event of ['input','change','click']){
  document.addEventListener(event,e=>{
   if(api.ui()?.view!=='find'||!e.target.closest?.('[data-v12filter],[data-v12="clear-filters"]'))return;

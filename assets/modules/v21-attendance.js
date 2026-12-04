@@ -234,23 +234,28 @@
    const metric=(bn,en,v)=>'<div><small>'+text(bn,en)+'</small><strong>'+esc(v)+'</strong></div>';
    const canPrint=typeof window.HisabPrint19?.open==='function';
    const printButton=(period,day)=>canPrint?'<button type="button" data-at20-print="'+esc(period)+'" class="hp20-link"><span aria-hidden="true">▤</span> '+text(day?'দিনের PDF':'মাসের PDF',day?'Day PDF':'Month PDF')+'</button>':'';
-   container.innerHTML='<div class="hp20-card hp20-at20-card" data-hisab15><div class="hp20-at20-title"><h3>'+text('মাসের হাজিরার হিসাব','Monthly attendance')+'</h3>'+printButton(m,false)+'</div>'+
-    '<div class="hp20-at20-metrics">'+metric('কর্মদিবস','Workdays',number(c,tot.days))+metric('ডিউটি ঘণ্টা','Duty hours',number(c,tot.regularHours))+
-    metric('ওভারটাইম','Overtime',number(c,tot.overtimeHours))+metric('অর্জিত বেতন · হিসাব','Estimated earned pay',moneyRows(c,tot.wages))+
-    metric('খাতার আয়','Recorded income',ledgerText(c,tot,'income'))+
-    metric('খাতার খরচ','Recorded expenses',ledgerText(c,tot,'expenses'))+'</div><p class="hp20-note">'+text('অর্জিত বেতন অনুমান; ওয়ালেটে যোগ হয় না।','Estimated earned pay is not added to your wallet.')+'</p></div>'+
-    '<form class="hp20-card hp20-at20-card" data-at16="config" data-hisab15><div class="hp20-at20-title"><h3><span aria-hidden="true">◷</span> '+text('দৈনিক কাজের রুটিন','Daily work routine')+'</h3><span class="hp20-at20-chip">'+(s.enabled?text('চালু','On'):text('বন্ধ','Off'))+'</span></div><div class="hp20-at20-fields">'+
+   const hasAttendance=!!(tot.days||tot.offDays||items.length||ignored.length);
+   const routine=
+    '<details class="hp20-card hp22-work-fold hp22-at-routine" data-at22-routine'+(container.querySelector('[data-at22-routine]')?.open?' open':'')+'><summary>'+text('অটো হাজিরার সেটিং','Automatic attendance settings')+' <span class="hp20-at20-chip">'+(s.enabled?text('চালু','On'):text('বন্ধ','Off'))+'</span></summary><form class="hp22-at-routine-form" data-at16="config" data-hisab15><p class="hp20-note">'+text('প্রতিদিন একই সময়ে হাজিরা রাখতে ঘণ্টা, রেট ও ছুটির দিন ঠিক করুন।','Set your hours, rate and day off to record attendance at the same time on workdays.')+'</p><div class="hp20-at20-fields">'+
     '<label>'+text('সময় অঞ্চল','Time zone')+' <select name="zone">'+opts(zones,s.zone,esc)+'</select></label>'+
     '<label>'+text('কাজের ঘণ্টা / দিন','Work hours per day')+' <input type="number" name="hours" min=".01" max="24" step=".01" inputmode="decimal" value="'+esc(s.hours)+'" required></label>'+
     '<label>'+text('ঘণ্টাপ্রতি রেট (SAR)','Rate per hour (SAR)')+' <input type="number" name="rate" min=".01" max="50000" step=".01" inputmode="decimal" value="'+esc(s.rate||'')+'" required></label>'+
-    '<label>'+text('সেভ করার স্থানীয় সময়','Local posting time')+' <input type="time" name="time" value="'+esc(s.time)+'" required></label>'+
+    '<label>'+text('কখন হাজিরা লিখবে','Time to record')+' <input type="time" name="time" value="'+esc(s.time)+'" required></label>'+
     '<label>'+text('সাপ্তাহিক ছুটি','Weekly day off')+' <select name="offDay">'+opts(dayOptions,s.offDay,esc)+'</select></label></div><p class="hp20-at20-result" data-at20-routine aria-live="polite"></p>'+
-    '<label><input type="checkbox" name="enabled" '+(s.enabled?'checked':'')+'> '+text('সূচি অনুযায়ী অটো সেভ চালু','Automatically save scheduled days')+'</label>'+
+    '<label><input type="checkbox" name="enabled" '+(s.enabled?'checked':'')+'> '+text('অটো হাজিরা চালু করুন','Turn on automatic attendance')+'</label>'+
     '<label><input type="checkbox" name="notifyOff" '+(s.notifyOff?'checked':'')+'> '+text('সাপ্তাহিক ছুটির নোটিফিকেশন চাই','Notify me on my weekly day off')+'</label>'+
-    '<div class="hp20-actions"><button type="submit">'+text('সূচি সেভ','Save schedule')+'</button>'+(s.enabled?'<button type="button" data-at16-action="stop">'+text('অটো সেভ বন্ধ','Turn automatic saving off')+'</button>':'')+'</div>'+
-    '<p class="hp20-note" role="status">'+(s.enabled?esc(scheduledStatus):text('বন্ধ আছে। চালু করার আগের কোনো দিন অটো তৈরি হবে না।','Off. Days before opt-in are not created automatically.'))+'</p>'+(s.enabled&&actualNative&&!notifications?'<button type="button" data-at16-action="permission">'+text('নোটিফিকেশন অনুমতি','Allow notifications')+'</button>':'')+'</form>'+
-    '<form class="hp20-card hp20-at20-card" data-at16="day" data-hisab15><div class="hp20-at20-title"><h3><span aria-hidden="true">▦</span> '+text('দিনের হাজিরা','Daily attendance')+'</h3>'+printButton(dateValue,true)+'</div>'+
-    '<p class="hp20-note">'+text('পুরোনো হাজিরা এডিটরে হাতে লিখে রাখা দিন আলাদা থাকবে। একই দিনে হাতে লেখা রেকর্ড থাকলে সেটিই আগে দেখানো হয়।','Manual entries in the original attendance editor stay separate. A manual entry takes precedence on the same date.')+'</p>'+
+    '<div class="hp20-actions"><button type="submit" class="hp20-primary">'+text('রুটিন সেভ করুন','Save routine')+'</button>'+(s.enabled?'<button type="button" data-at16-action="stop">'+text('অটো হাজিরা বন্ধ করুন','Turn off automatic attendance')+'</button>':'')+'</div>'+
+    '<p class="hp20-note" role="status">'+(s.enabled?esc(scheduledStatus):text('চালু করার আগের দিনগুলো নিজে লিখতে হবে।','Record earlier days yourself; automatic attendance starts only after setup.'))+'</p>'+(s.enabled&&actualNative&&!notifications?'<button type="button" data-at16-action="permission">'+text('নোটিফিকেশন অনুমতি','Allow notifications')+'</button>':'')+'</form></details>';
+   container.innerHTML='<section class="hp20-card hp20-at20-card" data-hisab15><div class="hp20-at20-title"><h3>'+text('এই মাসে কত কাজ','Work this month')+'</h3>'+printButton(m,false)+'</div>'+
+    '<div class="hp20-at20-metrics">'+metric('কাজের দিন','Days worked',number(c,tot.days))+metric('আনুমানিক বেতন','Estimated pay',moneyRows(c,tot.wages))+'</div>'+
+    '<p class="hp20-note">'+text('এটি হাজিরা ধরে বেতনের হিসাব, হাতে পাওয়া টাকা নয়।','This is pay estimated from attendance, not money received.')+'</p>'+
+    (!hasAttendance?'<p class="hp20-note">'+(s.enabled?text('এখনো হাজিরা নেই। আজকের কাজ এখনই লিখতে পারেন।','No attendance yet. You can record today’s work now.'):text('হাজিরা নেই। আগে এক দিনের কাজ লিখুন, বা অটো হাজিরা চালু করুন।','No attendance yet. Record one day or set up automatic attendance.'))+'</p>':'')+
+    '<div class="hp20-actions"><button type="button" class="hp20-primary" data-at22-jump="day">'+text('এক দিনের কাজ লিখুন','Record a workday')+'</button><button type="button" data-at22-jump="routine">'+text('অটো হাজিরা সেট করুন','Set up automatic attendance')+'</button></div>'+
+    '<details class="hp22-work-fold"><summary>'+text('ঘণ্টা, আয় ও খরচ দেখুন','See hours, income and expenses')+'</summary><div class="hp20-at20-metrics">'+
+    metric('কাজের ঘণ্টা','Work hours',number(c,tot.regularHours))+metric('ওভারটাইম ঘণ্টা','Overtime hours',number(c,tot.overtimeHours))+
+    metric('খাতায় লেখা আয়','Ledger income',ledgerText(c,tot,'income'))+metric('খাতায় লেখা খরচ','Ledger expenses',ledgerText(c,tot,'expenses'))+'</div></details></section>'+
+    '<form class="hp20-card hp20-at20-card" data-at16="day" data-hisab15><div class="hp20-at20-title"><h3><span aria-hidden="true">▦</span> '+text('এক দিনের কাজ লিখুন','Record a workday')+'</h3>'+printButton(dateValue,true)+'</div>'+
+    '<p class="hp20-note">'+text('তারিখ বেছে কাজের ঘণ্টা ও রেট লিখুন। ক্যালেন্ডারে আগে সেভ করা দিন থাকলে সেটিই ধরা হবে।','Choose the date and enter your hours and rate. An entry already saved in the attendance calendar takes priority.')+'</p>'+
     '<div class="hp20-at20-fields"><label>'+text('তারিখ','Date')+' <input name="date" type="date" value="'+esc(dateValue)+'" max="'+esc(on.date)+'" required></label>'+
     '<label>'+text('অবস্থা','Status')+' <select name="status">'+opts(MODES.map(x=>[x,text(...labels[x])]),editStatus,esc)+'</select></label>'+
     '<label>'+text('ডিউটি ঘণ্টা','Duty hours')+' <input name="hours" type="number" min="0" max="24" step=".01" inputmode="decimal" value="'+esc(given?.hours??s.hours)+'"></label>'+
@@ -258,16 +263,23 @@
     '<label>'+text('ওভারটাইম ঘণ্টা','Overtime hours')+' <input name="overtime" type="number" min="0" max="24" step=".01" inputmode="decimal" value="'+esc(given?.overtime??0)+'"></label>'+
     '<label>'+text('ওভারটাইম SAR/ঘণ্টা (ঐচ্ছিক)','Overtime SAR/hr (optional)')+' <input name="otRate" type="number" min="0" max="100000" step=".01" inputmode="decimal" value="'+esc(given?.otRate??'')+'" placeholder="'+esc(text('ডিফল্ট হার × ','Default rate × ')+number(c,otFactor()))+'"></label>'+
     '<label class="hp20-at20-wide">'+text('নোট (ঐচ্ছিক)','Note (optional)')+' <input name="note" maxlength="160" value="'+esc(given?.note||'')+'"></label></div><div data-at20-day-preview aria-live="polite"></div><div class="hp20-actions">'+
-    '<button type="submit">'+text('দিন সেভ','Save day')+'</button><button type="button" data-at16-action="skip">'+text('বাদ / আনডু','Skip / undo')+'</button></div></form>'+
-    '<section class="hp20-card"><h3>'+text('এই মাসের অটো হাজিরা','This month’s automatic attendance')+'</h3>'+
+    '<button type="submit" class="hp20-primary">'+text('এই দিনের হাজিরা সেভ করুন','Save this day')+'</button><button type="button" data-at16-action="skip">'+text('অটো হাজিরা থেকে বাদ দিন','Skip automatic entry')+'</button></div></form>'+routine+
+    '<section class="hp20-card"><h3>'+text('এই মাসের রুটিনের হাজিরা','Saved routine entries this month')+'</h3>'+
     (items.length||ignored.length?'<div class="hp20-grid">'+items.map(([date,r])=>{
       const over=live.has(date)||(d.suppressed[date]&&r.source!=='manual');
       return '<article class="hp20-card"><strong>'+esc(dateText(c,date))+'</strong><p>'+text(...labels[r.status])+' · '+esc(number(c,r.hours+(r.overtime||0)))+' '+text('ঘণ্টা','hours')+' · '+esc(c.money(round(scopedPay(r).regularPay+scopedPay(r).overtimePay),'SAR'))+'</p>'+
        (over?'<small>'+text('হাতে লেখা হাজিরা এই অটো রেকর্ডকে সরিয়েছে; মোটে যোগ হয়নি।','A manual entry superseded this automatic row; it is not included in the totals.')+'</small>':'')+
        (r.note?'<p>'+esc(r.note)+'</p>':'')+
-       '<div class="hp20-actions"><button type="button" data-at16-action="edit" data-at16-date="'+esc(date)+'">'+text('সংশোধন','Edit')+'</button><button type="button" data-at16-action="skip" data-at16-date="'+esc(date)+'">'+text('আনডু','Undo')+'</button></div></article>';
+       '<div class="hp20-actions"><button type="button" data-at16-action="edit" data-at16-date="'+esc(date)+'">'+text('সংশোধন','Edit')+'</button><button type="button" data-at16-action="skip" data-at16-date="'+esc(date)+'">'+text('অটো হাজিরা থেকে বাদ দিন','Skip automatic entry')+'</button></div></article>';
     }).join('')+ignored.map(date=>'<article class="hp20-card"><strong>'+esc(dateText(c,date))+'</strong><p>'+(live.has(date)?text('ম্যানুয়াল হাজিরা আছে','Manual attendance exists'):text('অটো সেভ থেকে বাদ','Excluded from automatic saving'))+'</p><button type="button" data-at16-action="edit" data-at16-date="'+esc(date)+'">'+text('সংশোধন','Edit')+'</button></article>').join('')+'</div>':
-     '<p class="hp20-note">'+text('এখনো এই মাসে অটো হাজিরা নেই।','No automatic attendance for this month yet.')+'</p>')+'</section>';
+     '<p class="hp20-note">'+text('এই তালিকা এখন খালি। উপরে একটি দিন সেভ করুন বা অটো হাজিরা সেট করুন।','This list is empty. Save a day above or set up automatic attendance.')+'</p>')+'</section>';
+   for(const button of container.querySelectorAll('[data-at22-jump]'))button.addEventListener('click',()=>{
+     const daily=button.dataset.at22Jump==='day';
+     const target=container.querySelector(daily?'[data-at16="day"]':'[data-at22-routine]');
+     if(!target)return;
+     if(!daily)target.open=true;
+     target.scrollIntoView({block:'start'});target.querySelector(daily?'input[name="date"]':'summary')?.focus({preventScroll:true});
+   });
    bind(container,c);bindInsights(container,c);
  }
  function money20(c,n,code){
@@ -305,8 +317,11 @@
    return c.t('ডিউটি রেট: ','Duty rate: ')+money20(c,p.rate,p.currency)+c.t('/ঘণ্টা','/hr')+
      ' · '+c.t('ওভারটাইম রেট: ','Overtime rate: ')+money20(c,p.otRate,p.currency)+c.t('/ঘণ্টা','/hr')+'। ';
  }
- function previewMarkup(c,b,append=''){
-   return '<div class="hp20-at20-metrics hp20-at20-day-metrics">'+payRows(c,b).map(([k,v])=>'<div><small>'+c.esc(k)+'</small><strong>'+c.esc(v)+'</strong></div>').join('')+'</div>'+
+ function previewMarkup(c,b,append='',expand=false){
+   const rows=payRows(c,b);
+   const tile=([k,v])=>'<div><small>'+c.esc(k)+'</small><strong>'+c.esc(v)+'</strong></div>';
+   return '<div class="hp20-at20-metrics hp20-at20-day-metrics">'+tile(rows[2])+tile(rows[4])+'</div>'+
+    '<details class="hp22-work-fold" data-at22-details'+(expand?' open':'')+'><summary>'+c.t('দিনের হিসাব খুলুন','See day breakdown')+'</summary><div class="hp20-at20-metrics hp20-at20-day-metrics">'+rows.filter((_,i)=>i!==2&&i!==4).map(tile).join('')+'</div></details>'+
     (append?'<p class="hp20-note">'+c.esc(append)+'</p>':'');
  }
  function bindInsights(container,c){
@@ -321,13 +336,13 @@
    const refreshDay=()=>{
      const d=day.elements.date.value;
      if(!validDate(d)||d>moment(readSettings().zone).date){preview.innerHTML='';return;}
-     const current=snapshot(d), manual=manualDates(manualRows()).has(d);
+     const current=snapshot(d), manual=manualDates(manualRows()).has(d), expanded=preview.querySelector('[data-at22-details]')?.open;
      const row=cleanRow(d,{status:day.elements.status.value,hours:day.elements.hours.value,rate:day.elements.rate.value,
        overtime:day.elements.overtime.value||0,otRate:day.elements.otRate.value,source:'manual'});
-     if(manual){preview.innerHTML=previewMarkup(c,current,c.t('পুরোনো এডিটরে সেভ করা হাজিরা আগে ধরা হয়েছে।','The saved entry in the original editor takes precedence.'));return;}
-     if(!row){preview.innerHTML=previewMarkup(c,current,c.t('ডিউটি ও ওভারটাইম মিলে সর্বোচ্চ ২৪ ঘণ্টা।','Duty plus overtime cannot exceed 24 hours.'));return;}
+     if(manual){preview.innerHTML=previewMarkup(c,current,c.t('পুরোনো এডিটরে সেভ করা হাজিরা আগে ধরা হয়েছে।','The saved entry in the original editor takes precedence.'),expanded);return;}
+     if(!row){preview.innerHTML=previewMarkup(c,current,c.t('ডিউটি ও ওভারটাইম মিলে সর্বোচ্চ ২৪ ঘণ্টা।','Duty plus overtime cannot exceed 24 hours.'),expanded);return;}
      const estimate=scopedPay(row),b=withDraftPay(current,estimate,worked(row.status));
-     preview.innerHTML=previewMarkup(c,b,rateNote(c,estimate)+c.t('ফর্মের বেতন প্রিভিউ; খাতার আয়-খরচ আগেই সেভ করা। মুদ্রা আলাদা থাকে।','Pay is a form preview. Ledger income and expenses are already recorded. Currencies are kept separate.'));
+     preview.innerHTML=previewMarkup(c,b,rateNote(c,estimate)+c.t('বেতনটি আনুমানিক, হাতে পাওয়া টাকা নয়। খরচ আগেই খাতায় সেভ করা।','Pay is estimated, not received. Expenses are from the saved ledger.'),expanded);
    };
    config?.addEventListener('input',refreshRoutine);day?.addEventListener('input',refreshDay);
    if(config&&result)refreshRoutine();if(day&&preview)refreshDay();
@@ -375,7 +390,7 @@
      const pay=manualPay(row,state,jobs),b=withDraftPay(snapshot(d),pay,worked(status));
      const info=pay.hourly?c.t('ডিউটি ঘণ্টা × রেট, সঙ্গে ওভারটাইম। ','Duty hours × rate, plus overtime. '):
        c.t('আগের দৈনিক বেতনের নিয়ম; ঘণ্টার হিসাবের জন্য SAR রেট দিন। ','Uses the existing daily-pay rule. Enter a SAR hourly rate to calculate by time. ');
-     live.innerHTML=previewMarkup(c,b,rateNote(c,pay)+info+c.t('বেতনটি এই ফর্মের প্রিভিউ; একই দিনের আয় ও খরচ খাতা থেকে।','Pay is a preview for this entry; income and expenses are the day’s saved ledger records.'));
+     live.innerHTML=previewMarkup(c,b,rateNote(c,pay)+info+c.t('বেতনটি এই ফর্মের প্রিভিউ; একই দিনের আয় ও খরচ খাতা থেকে।','Pay is a preview for this entry; income and expenses are the day’s saved ledger records.'),live.querySelector('[data-at22-details]')?.open);
    }
    form.addEventListener('input',refresh);form.addEventListener('change',refresh);
    panel.querySelector('[data-at20-print]')?.addEventListener('click',()=>printAttendance(c,read('date')));
@@ -480,7 +495,7 @@
    }
  }
  hub.db(SETTINGS,DEFAULT);hub.db(LEDGER,{});
- hub.register({id:'autoattendance',title:['অটো হাজিরা','Automatic attendance'],summary:['দৈনিক কাজ, শুক্রবারের ছুটি ও ঘণ্টাপ্রতি SAR হিসাব।','Daily work, weekly rest and hourly SAR earnings.'],glyph:'✓',mount:draw});
+ hub.register({id:'autoattendance',title:['অটো হাজিরা','Automatic attendance'],summary:['কাজের ঘণ্টা লিখুন, অটো হাজিরা চালু করুন বা বেতনের হিসাব দেখুন।','Record work hours, set up automatic attendance or view estimated pay.'],glyph:'✓',mount:draw});
  const previous=hook.onRender;
  hook.onRender=function(...args){
    const result=previous?.apply(this,args);

@@ -39,6 +39,7 @@
  const metric=(c,name,value)=>'<div class="hp20-card"><small>'+label(c,name)+'</small><strong>'+c.esc(value)+'</strong></div>';
  const balance=(c,amt,cur)=>cur==='KWD'?new Intl.NumberFormat(c.t('bn-BD','en-GB'),{maximumFractionDigits:3}).format(major(amt))+' KWD':c.money(major(amt),cur);
  const wrap=(c,name,contents)=>'<section class="hp20-card"><h3>'+label(c,name)+'</h3>'+contents+'</section>';
+ const fold=(c,name,contents)=>'<details class="hp20-card hp22-work-fold"><summary>'+label(c,name)+'</summary><div class="hp20-grid">'+contents+'</div></details>';
  const btn=(key,name,attrs='')=>'<button type="button" data-p20="'+key+'" '+attrs+'>'+name+'</button>';
  const empty=c=>'<p class="hp20-note">'+c.t('এখানে কিছু নেই।','Nothing here yet.')+'</p>';
  const period=(_container,c)=>mon(c.month)?c.month:monthOf(c.today());
@@ -202,28 +203,33 @@
  function renderPlanner(container,c){
    const m=period(container,c),s=state(c),cur=currency(s),today=c.today(),saved=c.db('paydayPlan',{}),receipts=c.db('salaryReceipts',[]);
    const info=forecast(s,m,today,receipts,saved[m]);
-   const plan=info.current?[
-    metric(c,['বাকি বিল ও দেনা','Known bills and obligations'],balance(c,info.costs,cur)),
-    metric(c,['লক্ষ্যের জন্য রাখতে হবে','Reserve for savings goals'],balance(c,info.goals,cur)),
-    metric(c,['আজকের টাকা থেকে প্রতিদিনের সীমা','Safe per day from cash today'],balance(c,info.safeDaily,cur)),
-    metric(c,['মাস শেষে সম্ভাব্য ব্যালেন্স','Projected month-end balance'],balance(c,info.future,cur)),
-    metric(c,['না-পাওয়া বেতন','Earned pay not yet received'],balance(c,info.pay,cur)),
-    metric(c,['আনুমানিক পাওনা ও নির্ধারিত বেতন','Expected receivables and planned pay'],balance(c,info.incoming+info.forecastPay,cur))
+   const monthly=info.current?[
+    metric(c,['বাকি বিল ও দেনা','Bills and debts still due'],balance(c,info.costs,cur)),
+    metric(c,['সঞ্চয়ের জন্য রাখা','Reserved for savings'],balance(c,info.goals,cur)),
+    metric(c,['বেতন এখনো পাইনি','Pay not yet received'],balance(c,info.pay,cur)),
+    metric(c,['আসতে পারে (মোট)','Expected incoming (total)'],balance(c,info.incoming+info.forecastPay,cur))
    ].join(''):'';
    const others=info.wallet.values?[...info.wallet.values.entries()].filter(([code])=>code!==cur):[];
-   const otherCards=others.map(([code,total])=>metric(c,['আলাদা ওয়ালেটের টাকা','Separate wallet cash'],balance(c,total,code))).join('');
-   container.innerHTML='<p class="hp20-note">'+c.t('নগদ ও ওয়ালেটের আজকের টাকা, পাওনা বা না-পাওয়া বেতন যোগ না করে। শুধু প্রোফাইল মুদ্রায় পূর্বাভাস; অন্য ওয়ালেট আলাদা।','Cash is what your wallets show today, excluding receivables and unpaid wages. Legacy records use your profile currency. Your forecast uses the profile currency only; other wallet balances are separate.')+'</p>'+
-    '<div class="hp20-grid">'+metric(c,['ওয়ালেটের প্রকৃত টাকা','Actual wallet cash'],balance(c,info.wallet.total,cur))+otherCards+plan+'</div>'+
-    (info.current?'<p class="hp20-note">'+(info.available<0?c.t('বাকি খরচ ও সঞ্চয়ের জন্য আজকের টাকায় ঘাটতি: ','Shortfall against known obligations and savings: ')+c.esc(balance(c,-info.available,cur))+'. ':'')+
-     c.t('দৈনিক সীমা আজসহ মাসের বাকি দিনের জন্য, কেবল হাতে থাকা টাকা থেকে। মাসশেষের অঙ্কটি অনুমান, নিশ্চিত টাকা নয়; এতে নতুন খরচ বা আয় ধরা নেই।','The daily limit divides today’s available cash by the remaining days, including today. The month-end amount is an estimate and excludes unrecorded income and spending.')+'</p>'+
-     '<form class="hp20-card" data-p20-form="payday"><h3>'+c.t('সম্ভাব্য বেতনের দিন','Expected payday')+'</h3><p class="hp20-note">'+c.t('মাসের মধ্যে আজ বা পরের তারিখ দিলে না-পাওয়া বেতন অনুমানে দেখাবে, নগদে নয়।','Choose today or a later date this month to include earned unpaid wages in the projection, never in cash.')+'</p><label>'+c.t('তারিখ','Date')+' <input name="date" type="date" value="'+c.esc(saved[m]?.date||'')+'" min="'+today+'" max="'+last(m)+'"></label><div class="hp20-actions"><button>'+c.t('সেভ','Save')+'</button>'+btn('clear-payday',c.t('তারিখ সরান','Clear date'))+'</div></form>':
-     '<p class="hp20-note">'+c.t('নির্ভরযোগ্য দৈনিক সীমা ও পূর্বাভাস শুধু চলতি মাসের জন্য।','Daily spending and forecast are shown only for the current month.')+'</p>')+
-    '<div class="hp20-actions">'+btn('wallets',c.t('ওয়ালেট খুলুন','Open wallets'))+btn('goals',c.t('সঞ্চয়ের লক্ষ্য খুলুন','Open savings goals'))+'</div>';
+   const otherCards=others.map(([code,total])=>metric(c,['ওয়ালেটের টাকা · '+code,'Wallet cash · '+code],balance(c,total,code))).join('');
+   const currentCash=metric(c,['ওয়ালেটে এখন আছে','Wallet cash now'],balance(c,info.wallet.total,cur));
+   const daily=metric(c,['দিনে খরচের পরামর্শ','Suggested daily spending'],balance(c,info.safeDaily,cur));
+   const projected=metric(c,['মাস শেষে থাকতে পারে','Projected month-end cash'],balance(c,info.future,cur));
+   const emptyWallet=!A(s.wallets).length;
+   container.innerHTML='<div class="hp20-grid hp22-work-key">'+currentCash+(info.current?daily:'')+'</div>'+
+    '<p class="hp20-note">'+(emptyWallet?c.t('শুরু করতে ওয়ালেট খুলে হাতে থাকা টাকা লিখুন।','Start by opening Wallets and entering the money you already have.'):(info.current?c.t('বিল, দেনা ও সঞ্চয়ের টাকা বাদ দিয়ে আজ থেকে মাসের বাকি দিনের খরচের পরামর্শ। না-পাওয়া টাকা এতে নেই।','The daily figure spreads current cash across the rest of this month after known bills, debts and savings. It does not count money you have not received.'):c.t('ওয়ালেটের অঙ্কটি আজকের। দিনের খরচ ও মাসশেষের অনুমান চলতি মাসে দেখুন।','This is today’s wallet cash. Switch to the current month for daily spending and projections.')))+'</p>'+
+    '<div class="hp20-actions">'+btn('wallets',c.t('ওয়ালেট খুলুন','Open Wallets'),emptyWallet?'class="hp20-primary"':'')+btn('goals',c.t('সঞ্চয়ের লক্ষ্য দেখুন','See savings goals'))+'</div>'+
+    (info.current?'<section class="hp20-card hp22-work-forecast"><h3>'+c.t('মাসশেষের অনুমান','Month-end estimate')+'</h3>'+
+    '<div class="hp20-grid">'+projected+'</div><p class="hp20-note">'+(info.available<0?c.t('আজকের টাকা থেকে ঘাটতি: ','Shortfall from cash now: ')+c.esc(balance(c,-info.available,cur))+'. ':'')+
+    c.t('নিশ্চিত টাকা নয়। নতুন আয় বা খরচ এখনো লেখা না থাকলে এখানে ধরা হয় না।','This is not guaranteed cash. Unrecorded income and expenses are not included.')+'</p></section>'+
+    fold(c,['অনুমান কীভাবে হলো?','How is this estimated?'],'<p class="hp20-note">'+c.t('এই হিসাব শুধু প্রোফাইলের মুদ্রায়। অন্য মুদ্রার ওয়ালেট নিচে আলাদা আছে।','This estimate uses only your profile currency. Wallets in other currencies are shown separately.')+'</p><div class="hp20-grid hp22-work-metrics">'+monthly+'</div>')+
+    fold(c,['বেতন পাওয়ার সম্ভাব্য তারিখ','Expected payday'],'<form data-p20-form="payday"><p class="hp20-note">'+c.t('এই মাসের তারিখ দিন। না-পাওয়া বেতন শুধু অনুমানে যোগ হবে, ওয়ালেটে নয়।','Choose a date this month. Unpaid earnings go into the estimate only, never into your wallet.')+'</p><label>'+c.t('তারিখ','Date')+' <input name="date" type="date" value="'+c.esc(saved[m]?.date||'')+'" min="'+today+'" max="'+last(m)+'"></label><div class="hp20-actions"><button class="hp20-primary">'+c.t('তারিখ সেভ করুন','Save date')+'</button>'+btn('clear-payday',c.t('তারিখ সরান','Clear date'))+'</div></form>'):'')+
+    (otherCards?fold(c,['অন্য মুদ্রার ওয়ালেট','Wallets in other currencies'],'<div class="hp20-grid hp22-work-metrics">'+otherCards+'</div>'):'');
    container.querySelector('[data-p20-form="payday"]')?.addEventListener('submit',e=>{
     e.preventDefault();
     const date=String(new FormData(e.target).get('date')||'');
     if(!valid(date)||date<today||monthOf(date)!==m){c.toast(c.t('চলতি মাসের সঠিক তারিখ দিন।','Choose a valid date in this month.'));return;}
     c.save('paydayPlan',{...c.db('paydayPlan',{}),[m]:{date}});renderPlanner(container,c);
+    c.toast(c.t('সম্ভাব্য তারিখ সেভ হয়েছে।','Expected payday saved.'));
    });
    for(const key of ['clear-payday','wallets','goals'])container.querySelector('[data-p20="'+key+'"]')?.addEventListener('click',()=>{
     if(key==='clear-payday'){const runs={...c.db('paydayPlan',{})};delete runs[m];c.save('paydayPlan',runs);renderPlanner(container,c);}
@@ -234,15 +240,19 @@
    const m=period(container,c),s=state(c),cur=currency(s),today=c.today();
    const saved=A(c.db('salaryReceipts',[])), detailed=salaryDetails(s,m,saved,today), r=detailed.total;
    const fmt=x=>balance(c,x,cur), txt=(bn,en)=>c.t(bn,en);
-   const summary=[metric(c,['হাজিরার বেতন','Basic earned'],fmt(r.basic)),metric(c,['ওভারটাইম','Overtime'],fmt(r.ot)),metric(c,['বোনাস − কাটতি','Bonus minus deductions'],fmt(r.bonus-r.deduction)),metric(c,['অগ্রিম','Advances'],fmt(r.advance)),metric(c,['অগ্রিম বাদে পাওনা','Net expected'],fmt(r.net)),metric(c,['হাতে পেয়েছি','Received'],fmt(r.received)),metric(c,[r.diff<0?'নিট বেশি এসেছে':'নিট বাকি',r.diff<0?'Net overpaid':'Net difference due'],fmt(Math.abs(r.diff)))].join('');
+   const summary=[metric(c,['পাওয়ার কথা','Expected after advances'],fmt(r.net)),metric(c,['পেয়েছি','Logged as received'],fmt(r.received)),
+    metric(c,[r.diff<0?'বেশি পেয়েছি':r.diff===0?'বাকি নেই':'এখনো পাইনি',r.diff<0?'Received extra':r.diff===0?'No difference':'Still due'],fmt(Math.abs(r.diff)))].join('');
+   const extras=[metric(c,['মূল বেতন','Base pay'],fmt(r.basic)),metric(c,['ওভারটাইম','Overtime'],fmt(r.ot)),metric(c,['বোনাস থেকে কাটতি বাদ','Bonus minus deductions'],fmt(r.bonus-r.deduction)),metric(c,['অগ্রিম','Advances'],fmt(r.advance))].join('');
    const options=(cur==='SAR'?'<option value="'+SAR_JOB+'">'+txt('রুটিনের ঘণ্টাভিত্তিক বেতন','Hourly pay from the routine')+'</option>':'')+A(s.jobs).map(j=>'<option value="'+c.esc(j.id)+'">'+c.esc(j.name)+'</option>').join('');
    const rows=detailed.rows.filter(x=>x.basic||x.ot||x.advance||x.received||x.bonus||x.deduction).map(j=>'<div class="hp20-card"><strong>'+c.esc(j.name||(j.id===SAR_JOB?txt('রুটিনের ঘণ্টাভিত্তিক বেতন','Hourly pay from the routine'):j.id?txt('পুরোনো চাকরি','Archived job'):txt('প্রধান চাকরি','Main job')))+'</strong><p>'+txt('পাওনা','Expected')+': '+c.esc(fmt(j.net))+' · '+txt('পেয়েছি','Received')+': '+c.esc(fmt(j.received))+' · '+(j.diff<0?txt('বেশি','Overpaid'):txt('বাকি','Due'))+': '+c.esc(fmt(Math.abs(j.diff)))+'</p></div>').join('');
    const history=saved.filter(j=>j.month===m).sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(j=>'<div class="hp20-card"><strong>'+c.esc(asDate(c,j.date))+' · '+c.esc(j.jobId===SAR_JOB?txt('রুটিনের ঘণ্টাভিত্তিক বেতন','Hourly pay from the routine'):j.jobId?(A(s.jobs).find(i=>String(i.id)===j.jobId)?.name||txt('পুরোনো চাকরি','Archived job')):txt('প্রধান চাকরি','Main job'))+'</strong><p>'+c.esc(c.money(n(j.amount),/^[A-Z]{3}$/.test(j.currency||'')?j.currency:cur))+(j.note?' · '+c.esc(j.note):'')+'</p><div class="hp20-actions">'+btn('receipt-remove',txt('এন্ট্রি সরান','Remove receipt'),'data-p20-id="'+c.esc(j.id)+'"')+'</div></div>').join('');
-   container.innerHTML='<p class="hp20-note">'+txt('সমন্বয়ের জন্য লিখুন। এতে ওয়ালেটে টাকা যোগ হয় না। প্রকৃত আয় দেখাতে পুরোনো আয়–ব্যয়ের খাতা ব্যবহার করুন। পাওনা আপনার সেভ করা হাজিরা ও বেতনের নিয়ম থেকে নেওয়া।','Reconciliation only: receipts here do not add wallet cash. Use the existing ledger for actual income. Expectations use recorded attendance and saved pay rules.')+'</p>'+
-    '<div class="hp20-grid">'+summary+'</div>'+wrap(c,['চাকরি অনুযায়ী হিসাব','By job'],rows||empty(c))+
-    '<form data-p20-form="receipt" class="hp20-card"><h3>'+txt('হাতে পাওয়া বেতন লিখুন','Log pay received')+'</h3><p>'+c.esc(asMonth(c,m))+' · '+c.esc(cur)+'</p><div class="hp20-grid"><label>'+txt('চাকরি','Job')+' <select name="job"><option value="">'+txt('প্রধান চাকরি','Main job')+'</option>'+options+'</select></label><label>'+txt('প্রাপ্তির তারিখ','Date received')+' <input type="date" name="date" required value="'+today+'" max="'+today+'"></label><label>'+txt('পরিমাণ','Amount')+' <input type="number" name="amount" min=".01" max="100000000" step=".01" required inputmode="decimal"></label><label>'+txt('নোট','Note')+' <input name="note" maxlength="160"></label></div><div class="hp20-actions"><button>'+txt('লিখে রাখুন','Save receipt')+'</button></div></form>'+
-    wrap(c,['প্রাপ্তির তালিকা','Receipt history'],history||empty(c))+
-    '<div class="hp20-actions">'+btn('jobmanager',txt('চাকরি ও অগ্রিম খুলুন','Open jobs and advances'))+'</div>';
+   container.innerHTML='<div class="hp20-grid hp22-work-key">'+summary+'</div>'+
+    '<p class="hp20-note">'+txt('পাওয়ার কথা: হাজিরার বেতন থেকে অগ্রিম বাদ। পেয়েছি: নিচে আপনি যা লিখেছেন। এখানে লিখলে ওয়ালেটে টাকা যোগ হয় না। টাকা ওয়ালেটে দেখাতে আয়–খরচের খাতায় আয় লিখুন।','Expected pay uses saved attendance and pay rules, minus advances. Received means what you log below. To add money to a wallet, record the income in the ledger.')+'</p>'+
+    (!rows?'<p class="hp20-note">'+txt('এই মাসে বেতনের হিসাব নেই। আগে হাজিরা লিখুন, অথবা টাকা পেয়ে থাকলে নিচে লিখুন।','No pay figures for this month yet. Record attendance first, or log a payment below if you already received it.')+'</p>':'')+
+    '<form data-p20-form="receipt" class="hp20-card hp22-work-receipt"><h3>'+txt('কত বেতন পেয়েছেন?','How much pay did you receive?')+'</h3><p>'+c.esc(asMonth(c,m))+' · '+c.esc(cur)+'</p><div class="hp20-grid hp22-work-metrics"><label>'+txt('পাওয়া টাকা','Amount received')+' <input type="number" name="amount" min=".01" max="100000000" step=".01" required inputmode="decimal"></label><label>'+txt('পাওয়ার তারিখ','Date received')+' <input type="date" name="date" required value="'+today+'" max="'+today+'"></label><label>'+txt('কোন চাকরির বেতন','Which job')+' <select name="job"><option value="">'+txt('প্রধান চাকরি','Main job')+'</option>'+options+'</select></label><label>'+txt('নোট (না দিলেও হবে)','Note (optional)')+' <input name="note" maxlength="160"></label></div><div class="hp20-actions"><button class="hp20-primary">'+txt('পাওয়া বেতন সেভ করুন','Save received pay')+'</button></div></form>'+
+    fold(c,['বেতন কীভাবে হলো?','How is pay calculated?'],'<div class="hp20-grid hp22-work-metrics">'+extras+'</div>'+wrap(c,['চাকরি অনুযায়ী','By job'],rows||empty(c)))+
+    fold(c,['আগে যা পেয়েছেন','Saved pay receipts'],history||'<p class="hp20-note">'+txt('কোনো পাওয়া বেতন লেখা হয়নি। প্রথমটি উপরের ফর্মে লিখুন।','No payments logged yet. Add your first payment above.')+'</p>')+
+    '<div class="hp20-actions"><button type="button" class="hp20-link" data-hp20-open="autoattendance">'+txt('হাজিরা খুলুন','Open attendance')+'</button>'+btn('salary-ledger',txt('আয়–খরচের খাতা খুলুন','Open income and expense ledger'))+btn('jobmanager',txt('চাকরি ও অগ্রিম দেখুন','See jobs and advances'))+'</div>';
    container.querySelector('[data-p20-form="receipt"]').addEventListener('submit',e=>{
     e.preventDefault();const f=new FormData(e.target),jobId=String(f.get('job')||''),date=String(f.get('date')||''),amount=cents(f.get('amount'));
     if((jobId&&!(jobId===SAR_JOB&&cur==='SAR')&&!A(state(c).jobs).some(j=>String(j.id)===jobId))||!valid(date)||date>today||amount<=0||amount>1e11){c.toast(txt('বেতনের তথ্য ঠিক করে দিন।','Check the receipt details.'));return;}
@@ -250,11 +260,13 @@
     if(latest.length>=5000){c.toast(txt('লগ পূর্ণ। আগে ব্যাকআপ নিন।','The receipt log is full. Back it up first.'));return;}
     if(latest.some(j=>j.month===m&&j.date===date&&j.jobId===jobId&&j.currency===cur&&cents(j.amount)===amount)&&!confirm(txt('একই রকম প্রাপ্তি আগে আছে। আরেকটি আলাদা প্রাপ্তি সেভ করবেন?','A matching receipt exists. Save this only if it is a separate payment?')))return;
     c.save('salaryReceipts',[...latest,{id:c.uid(),jobId,date,amount:major(amount),month:m,currency:cur,note:String(f.get('note')||'').trim().slice(0,160)}]);renderSalary(container,c);
+    c.toast(txt('পাওয়া বেতন সেভ হয়েছে। ওয়ালেটের টাকা বদলায়নি।','Received pay saved. Wallet cash is unchanged.'));
    });
    for(const node of container.querySelectorAll('[data-p20="receipt-remove"]'))node.addEventListener('click',()=>{
     if(!confirm(txt('এই সমন্বয়ের এন্ট্রি সরাবেন? ওয়ালেটের টাকা বদলাবে না।','Remove this receipt? Wallet cash is not affected.')))return;
     c.save('salaryReceipts',A(c.db('salaryReceipts',[])).filter(x=>String(x.id)!==node.dataset.p20Id));renderSalary(container,c);
    });
+   container.querySelector('[data-p20="salary-ledger"]').addEventListener('click',()=>viewOriginal(c,'ledger',null,m));
    container.querySelector('[data-p20="jobmanager"]').addEventListener('click',()=>viewOriginal(c,'jobmanager',null,m));
  }
  function reply(action){try{const r=action();return typeof r==='string'?JSON.parse(r):r||{};}catch{return {};}}
@@ -423,8 +435,8 @@
    });
  }
  for(const [name,initial] of [['salaryReceipts',[]],['paydayPlan',{}],['billReminders',{}],['managedBills',{}]])hub.db(name,initial);
- hub.register({id:'planner',title:['মাসের টাকা-প্ল্যান','Monthly money plan'],summary:['আজকের নগদ আর আগামী দিনের অনুমান আলাদা।','See cash today separately from a future projection.'],glyph:'◈',mount:renderPlanner});
- hub.register({id:'salary',title:['বেতন মিলানো','Pay reconciliation'],summary:['হাজিরা, অগ্রিম ও পাওয়া বেতন মিলান।','Reconcile attendance, advances and the pay you received.'],glyph:'≋',mount:renderSalary});
+ hub.register({id:'planner',title:['মাসের খরচের প্ল্যান','Monthly spending plan'],summary:['ওয়ালেটে এখন কত আর দিনে কত খরচ করা যাবে দেখুন।','See wallet cash now and a suggested daily spending amount.'],glyph:'◈',mount:renderPlanner});
+ hub.register({id:'salary',title:['বেতন মিলিয়ে দেখুন','Check your pay'],summary:['পাওয়ার কথা কত, পেয়েছেন কত, আর বাকি কত দেখুন।','Compare expected pay, received pay and what is still due.'],glyph:'≋',mount:renderSalary});
  hub.register({id:'bills',title:['বিল ক্যালেন্ডার','Bill calendar'],summary:['বিল, কিস্তি ও ইনভয়েস তারিখ ধরে দেখুন।','See bills, installments and invoices by date.'],glyph:'▦',mount:listBills});
  document.addEventListener('DOMContentLoaded',()=>reconcileReminders(true),{once:true});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reconcileReminders(true);});

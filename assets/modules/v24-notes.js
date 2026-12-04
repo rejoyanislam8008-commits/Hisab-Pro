@@ -3,7 +3,7 @@
   'use strict';
   const api=window.HisabProAPI, hook=window.HisabProV17;
   if(!api||!hook)return;
-  const NEW='v2.3.1';
+  const NEW='v2.3.2';
   const t=(bn,en)=>window.HisabLanguage14?.t?.(bn,en)??(document.documentElement.lang==='en'?en:bn);
   const canonical=s=>String(s??'').trim().normalize('NFC').replace(/\s+/g,' ').toLowerCase();
   const labels=(...strings)=>new Set(strings.map(canonical));
@@ -52,18 +52,22 @@
     return ul;
   }
   function currentBlock(){
-    const root=el('section','hp24-notes');
+    const root=el('details','hp24-notes hp26-release');
     root.dataset.hisab15='';root.dataset.hp24Notes='';
     root.setAttribute('aria-labelledby','hp24-notes-title');
-    const header=el('div','hp24-notes-head');
+    const header=el('summary','hp24-notes-head');
     const titles=el('div','hp24-notes-titles');
     const caption=el('span','hp24-notes-kicker',t('আপডেট তথ্য','Release notes'));
-    const title=el('h2','hp24-notes-title','Hisab Pro '+NEW);title.id='hp24-notes-title';
+    const title=el('span','hp24-notes-title','Hisab Pro '+NEW);title.id='hp24-notes-title';
     titles.append(caption,title);
-    const badge=el('span','hp24-notes-badge',t('বর্তমান · 021','Current · 021'));
+    const badge=el('span','hp24-notes-badge',t('বর্তমান · 022','Current · 022'));
     header.append(titles,badge);
     const content=el('div','hp24-notes-current');
-    content.append(el('h3','',t('Update 020-এ যা বদলেছে','What changed in Update 020')),list(update020));
+    content.append(el('h3','',t('Update 022: সহজ ব্যবহার','Update 022: simpler navigation')),list([
+      ['পরিষ্কার হোম','Cleaner Home','হোমে টুলের বড় তালিকা নেই; মেনুতে বিষয় অনুযায়ী টুল খুঁজুন।','The large tool list is off Home. Browse tools by category in Menu.'],
+      ['টুলের পাশে সাহায্য','Help in context','কাজ শুরু করতে প্রতিটি টুলে ছোট সাহায্য আছে।','Short, practical help is available beside each tool.'],
+      ['স্ক্রলে নিচের মেনু','Bottom bar on scroll','হোম ও অন্য স্ক্রিনে নিচে স্ক্রল করলে বার সরবে, উপরে ফিরলে দেখা যাবে।','The bar moves away on a downward scroll and comes back on an upward scroll across screens.'],
+    ]));
     root.append(header,content);
     return root;
   }
@@ -102,7 +106,7 @@
     details.addEventListener('toggle',()=>{if(details.isConnected)historyOpen=details.open;});
     details.append(el('summary','',t('আগের আপডেটগুলো','Earlier releases')));
     const body=el('div','hp24-notes-history-body');
-    for(const [caption,items] of [['Update 019 · Hisab Pro v2.2.1',update019],['Update 018 · Hisab Pro v2.2',update018]]){
+    for(const [caption,items] of [['Updates 020–021 · Hisab Pro v2.3.1',update020],['Update 019 · Hisab Pro v2.2.1',update019],['Update 018 · Hisab Pro v2.2',update018]]){
       const previous=el('article','hp24-notes-previous');
       previous.append(el('h3','',caption),list(items));
       body.append(previous);

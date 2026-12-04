@@ -218,6 +218,7 @@
     let editor = null, splitDraft = null, feedback = '', showCopy = false, activeTab = requestedTab, revealPayment = '', search = '';
     requestedTab='month';
     const invoicePanels=new Set();
+    let editorTrigger=null;
     const read = () => {
       const x = ctx.db(KEY, null);
       return x===null?blank():validate(x)?x:null;
@@ -234,12 +235,23 @@
       editor=null;
       feedback=t(bn,en);
       render();
+      focusRentTrigger();
       return true;
     };
     function fail(bn,en) {
       feedback=t(bn,en);
       const box=container.querySelector('[data-rent-status]');
       if (box) {box.textContent=feedback; box.hidden=false;}
+    }
+    function focusRentTrigger() {
+      if(!editorTrigger)return;
+      const origin=editorTrigger;editorTrigger=null;
+      const buttons=[...container.querySelectorAll('button[data-rent-action]')];
+      const find=(action,id,pid='')=>buttons.find(b=>b.dataset.rentAction===action&&(b.dataset.id||'')===id&&(b.dataset.pid||'')===pid);
+      const target=find(origin.action,origin.id,origin.pid)
+        || (origin.action==='charge'?find('payment',origin.id):null)
+        || find('person','');
+      target?.focus?.({preventScroll:true});
     }
     const btn = (action, bn, en, id='', cls='') => '<button type="button" '+(cls?'class="'+cls+'" ':'')+'data-rent-action="'+action+'"'+(id?' data-id="'+esc(id)+'"':'')+'>'+tr(bn,en)+'</button>';
     const field = (label, name, val='', kind='text', attrs='') => '<label class="hp20-rent-field"><span>'+label+'</span><input name="'+name+'" type="'+kind+'" value="'+esc(val)+'" '+attrs+'></label>';
@@ -362,7 +374,7 @@
     function card(p, record, oldDue, monthText, s) {
       const id=esc(p.id), x=total(record);
       const name=esc(displayName(record?.name??p.name,p.id)), room=esc(record?.room??p.room);
-      const label=!record?tr('চার্জ বসানো হয়নি','Not set up'):x.outstanding?tr('বাকি আছে','Outstanding'):x.credit?tr('বেশি জমা','Overpaid'):tr('মিলেছে','Settled');
+      const label=!record?tr('এই মাসের ভাড়া বসানো হয়নি','Rent not set for this month'):x.outstanding?tr('বাকি আছে','Payment due'):x.credit?tr('বেশি জমা','Overpaid'):tr('মিলেছে','Settled');
       const cls=!record?'unprepared':x.outstanding?'due':x.credit?'credit':'settled';
       const list=record?.payments || [];
       const payments=list.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(q=>'<li><div class="hp20-rent-line"><strong>'+cash(q.amount)+'</strong> <span>'+esc(q.date)+' · '+esc(methodName(q.method))+'</span>'
@@ -373,19 +385,22 @@
         +(room?'<span class="hp20-note">'+tr('রুম','Room')+' · '+room+'</span>':'')
         +(p.archived?' <span class="hp20-note">'+tr('সাবেক সদস্য','Former resident')+'</span>':'')+'</div><span class="hp20-rent-badge '+cls+'">'+label+'</span></div>'
         + (record?'<dl class="hp20-rent-balances" aria-label="'+tr('মাসের হিসাব','Rent for')+' · '+esc(monthText)+'">'
-          +metric(tr('মোট ধার্য','Charged'),x.charge)
+          +metric(tr('মাসের পাওনা','Charged'),x.charge)
           +metric(tr('দিয়েছেন','Paid'),x.paid,'hp20-rent-paid-value')
           +metric(tr('বাকি','Due'),x.outstanding,x.outstanding?'hp20-rent-due-value':'')+'</dl>'
           +(x.credit?'<p class="hp20-rent-credit-line"><span>'+tr('এই মাসে বেশি জমা','Overpaid this month')+'</span><strong>'+cash(x.credit)+'</strong></p>':'')
           :'<p class="hp20-note">'+tr('সাধারণ ভাড়া, এই মাসে ধার্য নয়','Default rent, not yet charged this month')+' · '+cash(p.defaultRent)+'</p>')
         +(record?.memo?'<p class="hp20-note">'+esc(record.memo)+'</p>':'')
         +(oldDue?'<p class="hp20-note hp20-rent-arrears">'+tr('আগের মাসের আলাদা বাকি','Earlier months’ outstanding balance')+' · <strong>'+cash(oldDue)+'</strong></p>':'')
-        +'<div class="hp20-actions hp20-rent-member-actions">'+(record?btn('payment','পেমেন্ট লিখুন','Record payment',p.id,'hp20-rent-primary'):'')+btn('charge',record?'চার্জ দেখুন / বদলান':'ভাড়া বসান',record?'Edit charges':'Set rent',p.id)+'</div>'
-        + (record?'<details data-rent-history="'+id+'"'+(openHistory.has(p.id)?' open':'')+'><summary>'
-          +(printReady()?tr('পেমেন্ট ও সদস্যের বিবরণ','Payments and resident statement'):tr('পেমেন্টের তালিকা','Payment history'))+' ('+list.length+')</summary>'
+        +'<div class="hp20-actions hp20-rent-next-action">'+(record
+          ?btn('payment','ভাড়ার টাকা জমা লিখুন','Record rent payment',p.id,'hp20-rent-primary')
+          :btn('charge','এই মাসের ভাড়া বসান','Set rent for this month',p.id,'hp20-rent-primary'))+'</div>'
+        + (record?'<details class="hp20-rent-card-options" data-rent-history="'+id+'"'+(openHistory.has(p.id)?' open':'')+'><summary>'
+          +tr('পেমেন্টের তালিকা ও অন্যান্য কাজ','Payment history and other actions')+' ('+list.length+')</summary>'
+          +'<div class="hp20-actions hp20-rent-statement-actions">'+btn('charge','ভাড়া বা অতিরিক্ত বিল বদলান','Edit rent or shared charges',p.id)+'</div>'
           +(list.length?'<ul class="hp20-rent-payments">'+payments+'</ul>':'<p class="hp20-note">'+tr('এই মাসের পেমেন্ট নেই।','No payments for this month.')+'</p>')
-          +'<div class="hp20-actions hp20-rent-statement-actions">'+btn('invoice-generate','ইনভয়েস তৈরি করুন','Generate invoice',p.id)
-          +(printReady()?btn('print-resident','সরাসরি প্রিন্ট / PDF','Print current statement',p.id):'')+'</div>'
+          +'<div class="hp20-actions hp20-rent-statement-actions">'+btn('invoice-generate','এই মাসের ইনভয়েস বানান','Create this month’s invoice',p.id)
+          +(printReady()?btn('print-resident','এই সদস্যের হিসাব প্রিন্ট / PDF','Print this resident’s statement',p.id):'')+'</div>'
           +invoiceList(s,p.id,month)
           +'</details>':'')+'</section>';
     }
@@ -398,23 +413,26 @@
         +entries.map(v=>'<li><div><strong>'+esc(v.code)+'</strong> <span class="hp20-note">'+esc(localeMonth(v.month))+' · '+esc(dateTitle(v.issuedOn))
           +'</span></div><p class="hp20-note">'+tr('বাকি','Due')+' · '+cash(v.outstanding)+'</p>'+
           '<div class="hp20-actions hp20-rent-invoice-actions"><button type="button" data-rent-action="invoice-share" data-id="'+esc(memberId)
-          +'" data-pid="'+esc(v.id)+'">'+tr('দেখুন / শেয়ার করুন','View / share PDF')+'</button></div></li>').join('')+'</ul></details>';
+          +'" data-pid="'+esc(v.id)+'">'+tr('ইনভয়েস দেখুন / শেয়ার করুন','View / share PDF')+'</button></div></li>').join('')+'</ul></details>';
     }
     function peopleHTML(s,msg){
       const ordered=s.residents.slice().sort((a,b)=>Number(a.archived)-Number(b.archived));
       return '<section class="hp20-card hp20-rent-people" data-rent-people><div class="hp20-rent-person-head"><div><h3>'
-        +tr('মেসের সদস্যরা','Mess residents')+'</h3><p class="hp20-note">'+tr('নাম, রুম ও ফোন শুধু সদস্য পরিচালনার জন্য।','Manage names, rooms and optional phone details here.')+'</p></div>'
+        +tr('মেসের সদস্যরা','Mess residents')+'</h3><p class="hp20-note">'+tr('কার নামে ভাড়া রাখবেন, আগে তাকে সদস্য হিসেবে যোগ করুন। নাম বা ফোন দিলেই হবে।','Add the people whose rent you want to track. A name or phone number is enough to start.')+'</p></div>'
         +'<div class="hp20-actions">'+btn('person','সদস্য যোগ করুন','Add resident','','hp20-rent-primary')+'</div></div>'
         +msg+editorHTML(s,getMonth(s,month))+'</section>'
         +(ordered.length?'<div class="hp20-grid hp20-rent-list">'+ordered.map(p=>'<section class="hp20-card hp20-rent-person"><div class="hp20-rent-person-head"><div><h3>'
           +esc(displayName(p.name,p.id))+'</h3><p class="hp20-note">'+[p.room,p.phone,p.archived?t('সাবেক','Archived'):''].filter(Boolean).map(esc).join(' · ')+'</p></div></div>'
-          +'<div class="hp20-actions hp20-rent-member-actions">'+btn('person','তথ্য বদলান','Edit details',p.id)+btn('archive',p.archived?'আবার সক্রিয় করুন':'সাবেক সদস্য করুন',p.archived?'Reactivate':'Archive',p.id)+'</div>'
+          +'<div class="hp20-actions hp20-rent-next-action">'+btn('person','সদস্যের তথ্য বদলান','Edit resident details',p.id,'hp20-rent-primary')+'</div>'
+          +'<details class="hp20-rent-card-options"><summary>'+tr('সদস্য রাখুন বা সরান','Membership options')+'</summary><div class="hp20-actions">'
+          +btn('archive',p.archived?'সক্রিয় সদস্যে ফেরান':'সক্রিয় তালিকা থেকে সরান',p.archived?'Return to active residents':'Remove from active residents',p.id)+'</div></details>'
           +invoiceList(s,p.id)+'</section>').join('')+'</div>':'');
     }
     function historyHTML(s){
       const people=s.residents.filter(p=>(s.invoices||[]).some(i=>i.residentId===p.id));
       return '<section class="hp20-card"><h3>'+tr('সেভ করা ইনভয়েস','Saved invoices')+'</h3>'
-        +'<p class="hp20-note">'+tr('ইনভয়েসের তথ্য ইস্যুর সময়ের। নতুন অঙ্কের জন্য মাসের হিসাব থেকে নতুন ইনভয়েস করুন।','Invoices keep the amounts as issued. Create a new invoice from the monthly ledger when the figures change.')+'</p>'
+        +'<p class="hp20-note">'+tr(people.length?'ইনভয়েসে তৈরির সময়ের অঙ্ক থাকে। নতুন অঙ্কের জন্য মাসের হিসাব খুলুন।':'ইনভয়েস করতে মাসের হিসাব খুলুন, একজন সদস্যের পেমেন্টের তালিকা ও অন্যান্য কাজ খুলে ইনভয়েস বানান।',
+          people.length?'Invoices keep the amounts as issued. For updated amounts, open the monthly ledger.':'To make an invoice, open the monthly ledger, expand a resident’s payment history and other actions, then choose Create invoice.')+'</p>'
         +'<div class="hp20-actions">'+btn('tab-month','মাসের হিসাবে যান','Go to monthly ledger')+'</div></section>'
         +(people.length?'<div class="hp20-grid hp20-rent-list">'+people.map(p=>'<section class="hp20-card hp20-rent-person"><h3>'
           +esc(displayName(p.name,p.id))+'</h3>'+invoiceList(s,p.id)+'</section>').join('')+'</div>'
@@ -468,6 +486,13 @@
       if(!s){container.innerHTML='<p class="hp20-note" role="alert">'+tr('মেসের ডেটা পড়া যায়নি; কোনো হিসাব বদলানো হয়নি।','Could not read the shared rent data. No records were changed.')+'</p>';return;}
       const records=getMonth(s,month), all=rollup(records), monthText=localeMonth(month);
       const visible=s.residents.filter(p=>!p.archived||lookup(records,p.id));
+      const active=s.residents.filter(p=>!p.archived), assigned=Object.keys(records).length;
+      const openAmounts=active.filter(p=>!lookup(records,p.id)).length;
+      const guide=!active.length
+        ?tr('প্রথমে একজন সদস্য যোগ করুন। তারপর ভাড়া বসিয়ে, টাকা পাওয়ার পর জমা লিখুন।','Start by adding a resident. Then set their rent and record each payment you receive.')
+        :!assigned
+          ?tr('সদস্য আছে। নিচে একজনের ভাড়া বসান, অথবা কয়েকজনের ভাড়া একসঙ্গে ভাগ করুন।','Your residents are ready. Set someone’s rent below, or split the rent across several residents.')
+          :tr('যাঁর কাছ থেকে টাকা পেয়েছেন, তাঁর কার্ডে ভাড়ার টাকা জমা লিখুন।','On the resident’s card, choose Record rent payment when you receive money.');
       const tabs='<nav class="hp20-rent-tabs" aria-label="'+tr('মেসের বিভাগ','Shared rent sections')+'">'
         +'<button type="button" data-rent-action="tab-month" aria-pressed="'+(activeTab==='month')+'">'+tr('মাসের হিসাব','Monthly ledger')+'</button>'
         +'<button type="button" data-rent-action="tab-members" aria-pressed="'+(activeTab==='members')+'">'+tr('সদস্য','Members')+'</button>'
@@ -483,15 +508,15 @@
         return;
       }
       container.innerHTML='<div class="hp20-rent">'+tabs+'<header class="hp20-card hp20-rent-overview"><div class="hp20-rent-heading"><div>'
-        +'<h3>'+tr('মাসের ভাড়া • SAR','Monthly rent • SAR')+'</h3><p class="hp20-note">'+tr('কে কত দিয়েছেন, মাস ধরে হিসাব মেলান। ব্যক্তিগত ওয়ালেট এখানে বদলাবে না।','Match each resident’s payments by month. This ledger does not change your personal wallets.')+'</p></div></div>'
+        +'<h3>'+tr('মাসের ভাড়া • SAR','Monthly rent • SAR')+'</h3><p class="hp20-note">'+guide+'</p></div></div>'
         +'<nav class="hp20-rent-month" aria-label="'+tr('ভাড়ার মাস বাছাই','Select rent month')+'">'+monthButton('prev','আগের মাস','Previous month','‹')
         +'<strong id="hp20-rent-current-month" data-rent-selected-month>'+esc(monthText)+'</strong>'+monthButton('next','পরের মাস','Next month','›')+'</nav>'
-        +'<div class="hp20-grid hp20-rent-stats" aria-label="'+tr('বাছাই করা মাসের মোট','Totals for the selected month')+'">'+pill(tr('মোট ধার্য','Total charged'),all.charge)
-        +pill(tr('পাওয়া গেছে','Total paid'),all.paid,'hp20-rent-paid-value')+pill(tr('এই মাসের বাকি','Due this month'),all.outstanding,all.outstanding?'hp20-rent-due-value':'')
-        +pill(tr('বেশি জমা','Overpaid'),all.credit)+'</div>'
-        +'<div class="hp20-actions hp20-rent-main-actions">'+(!s.residents.length?btn('person','সদস্য যোগ করুন','Add resident','','hp20-rent-primary'):'')
-        +(s.residents.some(x=>!x.archived)?btn('bulk','সদস্য বেছে ভাড়া ভাগ করুন','Split rent among residents'):'')
-        +(Object.keys(records).length?btn('summary',showCopy?'মাসের বিবরণ লুকান':'মাসের বিবরণ দেখুন',showCopy?'Hide monthly statement':'View monthly statement'):'')+'</div></header>'
+        +(assigned?'<div class="hp20-grid hp20-rent-stats" aria-label="'+tr('বাছাই করা মাসের মোট','Totals for the selected month')+'">'+pill(tr('মোট পাওনা','Total charged'),all.charge)
+          +pill(tr('পাওয়া গেছে','Total paid'),all.paid,'hp20-rent-paid-value')+pill(tr('এই মাসের বাকি','Due this month'),all.outstanding,all.outstanding?'hp20-rent-due-value':'')
+          +pill(tr('বেশি জমা','Overpaid'),all.credit)+'</div>':'')
+        +'<div class="hp20-actions hp20-rent-main-actions">'+(!active.length?btn('person','প্রথম সদস্য যোগ করুন','Add a resident','','hp20-rent-primary'):'')
+        +(active.length?btn('bulk','ভাড়া ভাগ করুন','Split rent','',openAmounts>1?'hp20-rent-primary':''):'')
+        +(assigned?btn('summary',showCopy?'মাসের বিবরণ লুকান':'সবার মাসিক বিবরণ',showCopy?'Hide monthly statement':'View full monthly statement'):'')+'</div></header>'
         +'<p class="hp20-note hp20-rent-status" role="status" data-rent-status'+(feedback?'':' hidden')+'>'+esc(feedback)+'</p>'
         +editorHTML(s,records)
         +(showCopy&&Object.keys(records).length?'<section class="hp20-card hp20-rent-statement" data-rent-statement><h3 tabindex="-1">'
@@ -502,7 +527,8 @@
           +(printReady()?btn('print','প্রিন্ট / PDF','Print / PDF'):'')+'</div></section>':'')
         +(visible.length>2?'<label class="hp20-rent-field"><span>'+tr('নাম বা রুম দিয়ে খুঁজুন','Find by name or room')+'</span><input type="search" data-rent-search value="'+esc(search)+'"></label><p class="hp20-note" data-rent-not-found hidden>'+tr('এই নামে বা রুমে কোনো সদস্য নেই।','No residents match this name or room.')+'</p>':'')
         +'<div class="hp20-grid hp20-rent-list">'+(visible.length?visible.map(p=>card(p,lookup(records,p.id),priorDue(s,month,p.id),monthText,s)).join(''):
-          '<section class="hp20-card"><h3>'+tr('এই মাসে কোনো সদস্য নেই','No residents this month')+'</h3><p class="hp20-note">'+tr('নাম ও রুম লিখে সদস্য যোগ করুন, তারপর ভাড়া বসান।','Add a resident with their name and room, then set their rent.')+'</p></section>')+'</div>'
+          '<section class="hp20-card"><h3>'+tr('এই মাসের খাতা এখনো খালি','This month’s ledger is empty')+'</h3><p class="hp20-note">'+(s.residents.length?tr('আগের হিসাব দেখতে মাস বদলান। সাবেক সদস্য ফেরাতে সদস্য ট্যাব খুলুন।','Switch months to view past records. Open Members to reactivate a former resident.')
+          :tr('সদস্য যোগ করলে তাঁর ভাড়া ও জমা এখানে দেখা যাবে।','After you add a resident, their rent and payments will appear here.'))+'</p></section>')+'</div>'
         +'</div>';
       filter();
       if(focus)focusEditor();
@@ -606,14 +632,14 @@
       if(action==='prev'||action==='next'){
         const next=ctx.monthShift(month,action==='prev'?-1:1);
         if(monthValid(next||'')) month=next;
-        editor=null;splitDraft=null;showCopy=false;openHistory.clear();render();
+        editor=null;editorTrigger=null;splitDraft=null;showCopy=false;openHistory.clear();render();
         container.querySelector('[data-rent-action="'+action+'"]')?.focus?.({preventScroll:true});return;
       }
       if(['tab-month','tab-members','tab-invoices'].includes(action)){
         activeTab=action.slice(4);
-        editor=null;splitDraft=null;render();container.querySelector('[data-rent-action="'+action+'"]')?.focus?.({preventScroll:true});return;
+        editor=null;editorTrigger=null;splitDraft=null;render();container.querySelector('[data-rent-action="'+action+'"]')?.focus?.({preventScroll:true});return;
       }
-      if(action==='cancel'){editor=null;splitDraft=null;render();return;}
+      if(action==='cancel'){editor=null;splitDraft=null;render();focusRentTrigger();return;}
       if(action==='summary'){
         showCopy=!showCopy;render();
         container.querySelector(showCopy?'[data-rent-statement] h3':'[data-rent-action="summary"]')?.focus?.({preventScroll:true});
@@ -683,7 +709,7 @@
           splitDraft={amount:'',mode:'equal',room:'',custom:Object.create(null),
             selected:new Set(s.residents.filter(p=>!p.archived&&!lookup(recorded,p.id)).map(p=>p.id))};
         }else splitDraft=null;
-        editor={kind:action,id,pid};render(true);return;
+        editorTrigger={action,id,pid};editor={kind:action,id,pid};render(true);return;
       }
       if(action==='fill-due'){
         const field=container.querySelector('[data-rent-form] input[name=amount]');

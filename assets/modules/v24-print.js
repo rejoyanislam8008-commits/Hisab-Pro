@@ -199,7 +199,7 @@ function buildCapture(view,scope,r,ui) {
   return {context,kind,sections};
 }
 
-const CORE=new Set(['home','ledger','find','attendance','reports','debts','bills','goals','budget','wallets','business']);
+const CORE=new Set(['ledger','find','attendance','reports','debts','bills','goals','budget','wallets','business']);
 const HUB=new Set(['planner','salary','bills','remit','receivable']);
 const EXISTING='[data-hp20-print-report],[data-hp15="export-pdf"],[data-hp15="invoice-pdf"]';
 const PRIVATE=new Set(['privacy','settings','backup','customize']);
@@ -365,7 +365,7 @@ function attach(){
   if(!eligible&&old){old.remove();return;}
   if(!eligible||old)return;
   const r=displayReader();
-  let where=page.scope.querySelector(page.isHub?'.hp20-screen-head':'.hp21-home-toolbar,.page-heading,.v12-page-head,.hp15-business-banner');
+  let where=page.scope.querySelector(page.isHub?'.hp20-screen-head':'.page-heading,.v12-page-head,.hp15-business-banner,.hp25-wallet-hero');
   if(!r.visible(where))where=page.scope;
   const button=document.createElement('button');
   button.type='button';

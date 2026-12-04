@@ -251,8 +251,8 @@
     let html='';let title='';let isForm=true;
     if(kind==='quick'){
       isForm=false;title='কোন হিসাব যোগ করবেন?';
-      const choices=[['transaction','receipt','আয় / ব্যয় / সঞ্চয়'],['attendance','calendar','হাজিরা / ওভারটাইম'],['debt','debt','ধার / পাওনা'],['bill','clock','মাসিক বিল'],['goal','target','সঞ্চয়ের লক্ষ্য'],['budget','chart','মাসিক বাজেট']];
-      html=`<div class="choice-list">${choices.map(([k,ic,label])=>`<button type="button" class="choice-button" data-modal="${k}">${icon(ic,23)} ${label}</button>`).join('')}</div>`;
+      const choices=[['transaction','arrowDown','আয় যোগ','income'],['transaction','arrowUp','খরচ যোগ','expense'],['attendance','calendar','হাজিরা লিখুন'],['transaction','pig','সঞ্চয় জমা','saving-in'],['debt','debt','ধার / পাওনা'],['bill','clock','মাসিক বিল'],['goal','target','সঞ্চয়ের লক্ষ্য'],['budget','chart','মাসিক বাজেট']];
+      html=`<div class="choice-list">${choices.map(([k,ic,label,type])=>`<button type="button" class="choice-button" data-modal="${k}"${type?` data-type="${type}"`:''}>${icon(ic,23)} ${label}</button>`).join('')}</div>`;
     }
     else if(kind==='transaction'){
       const tx=state.transactions.find(x=>x.id===id);if(tx&&(state.businessInvoices||[]).some(inv=>(inv.payments||[]).some(p=>p.txId===id))){showToast('ব্যবসার পেমেন্ট পরিবর্তন করতে ব্যবসার খাতা খুলুন');navigate('business');return;}title=tx?'লেনদেন সম্পাদনা':'নতুন লেনদেন';

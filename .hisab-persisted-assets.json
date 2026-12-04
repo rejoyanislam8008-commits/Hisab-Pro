@@ -79,6 +79,8 @@
     "assets/modules/v25-shortcuts.js",
     "assets/modules/v25-wallet.css",
     "assets/modules/v25-wallet.js",
+    "assets/modules/v26-menu.css",
+    "assets/modules/v26-menu.js",
     "assets/royal-skyline.svg",
     "index.html",
     "manifest.webmanifest",

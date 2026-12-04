@@ -58,18 +58,12 @@ function links(ids){
  const list=seen();
  return ids.filter(x=>features.has(x)).map(id=>{const f=features.get(id);return '<button type="button" class="hp20-tile" data-hp20-open="'+esc(id)+'"><span class="hp20-tile-icon">'+icon(id)+'</span><span class="hp20-tile-copy"><b>'+esc(t(...f.title))+'</b><small>'+esc(t(...(f.summary||['',''])))+'</small></span>'+(list.includes(id)?'':'<span class="hp20-new">NEW</span>')+'</button>';}).join('');
 }
-function featureList(type){
- const node=document.createElement('section');node.className='hp20-entry hp20-'+type;node.dataset.hp20Entry='';node.dataset.hisab15='';
- node.innerHTML='<div class="hp20-entry-head"><div><span class="hp20-kicker">HISAB PRO · 020</span><h2>'+t('হিসাবের টুলস','Money tools')+'</h2></div>'+'</div><div class="hp20-tiles hp20-menu-grid">'+links(window.HisabDashboard16?.orderTools?.(ids())??ids())+'</div>';
- return node;
-}
 function paint(){
  const main=root();if(!main)return;
  const route=getRoute(), view=api.ui()?.view;
  if(!route){
    contextId='';
-   if(view==='more'&&!main.querySelector('[data-hp20-entry]')&&features.size)main.prepend(featureList('more'));
-   else if(view==='settings'&&!main.querySelector('[data-hp20-entry]')&&features.has('backup')){
+   if(view==='settings'&&!main.querySelector('[data-hp20-entry]')&&features.has('backup')){
      const node=document.createElement('section');node.dataset.hp20Entry='';node.dataset.hisab15='';node.className='hp20-entry';node.innerHTML='<div class="hp20-tiles">'+links(['backup','privacy'])+'</div>';
      (main.querySelector('.hp19-language')||main.querySelector('.page-heading'))?.after(node);
    }
@@ -80,14 +74,16 @@ function paint(){
  contextId=route;
  if(!validMonth(month))month=today().slice(0,7);
  const noMonth=route==='all'||f?.noMonth;
- main.innerHTML='<section class="hp20-screen" data-hisab15 data-hp20-screen data-hp20-feature="'+esc(route)+'"><button type="button" class="hp20-back" data-hp20-back>‹ '+t('ফিরে যান','Back')+'</button><div class="hp20-screen-head"><div><span class="hp20-kicker">HISAB PRO · 020</span><h1 class="hp20-title" tabindex="-1">'+esc(f?t(...f.title):t('হিসাবের টুলস','Money tools'))+'</h1>'+(f?.summary?'<p>'+esc(t(...f.summary))+'</p>':'')+'</div><span class="hp20-feature-icon">'+icon(route)+'</span></div>'+
+ const plain=window.HisabMenu26?.words?.[route];
+ main.innerHTML='<section class="hp20-screen" data-hisab15 data-hp20-screen data-hp20-feature="'+esc(route)+'"><button type="button" class="hp20-back" data-hp20-back>‹ '+t('ফিরে যান','Back')+'</button><div class="hp20-screen-head"><div><span class="hp20-kicker">HISAB PRO · 022</span><h1 class="hp20-title" tabindex="-1">'+esc(f?t(...(plain?.slice(0,2)||f.title)):t('সব কাজ','All tools'))+'</h1>'+(f?.summary?'<p>'+esc(t(...(plain?.[2]?plain.slice(2,4):f.summary)))+'</p>':'')+'</div><span class="hp20-feature-icon">'+icon(route)+'</span></div>'+
  (!noMonth?'<div class="hp20-month"><button type="button" data-hp20-month="-1" aria-label="'+t('আগের মাস','Previous month')+'">‹</button><strong>'+esc(monthTitle(month))+'</strong><button type="button" data-hp20-month="1" aria-label="'+t('পরের মাস','Next month')+'">›</button></div>':'')+
  '<div id="hp20-content"></div></section>';
  const content=main.querySelector('#hp20-content');
  window.HisabDashboard20?.decorate?.(main);
+ if(!f&&window.HisabMenu26?.render){window.HisabMenu26.render(content);return;}
  if(!f){content.innerHTML='<div class="hp20-tiles hp20-menu-grid">'+(window.HisabDashboard16?.renderAllTools?.()??links(ids()))+'</div>';return;}
  const ctx={t,esc,month,api,today,money,uid,monthShift,db,save,refresh:paint,toast,open,close:leave};
- try{f.mount(content,ctx);}catch(e){console.error('Hisab Pro feature',route,e);content.innerHTML='<p class="hp20-note" role="alert">'+t('এই অংশটি এখন খুলতে পারিনি। আগের হিসাব অপরিবর্তিত।','This feature could not open. Existing records are unchanged.')+'</p>';}
+ try{f.mount(content,ctx);window.HisabMenu26?.help?.(main,route);}catch(e){console.error('Hisab Pro feature',route,e);content.innerHTML='<p class="hp20-note" role="alert">'+t('এই অংশটি এখন খুলতে পারিনি। আগের হিসাব অপরিবর্তিত।','This feature could not open. Existing records are unchanged.')+'</p>';}
 }
 const prev=hook.onRender;
 hook.onRender=function(...a){
