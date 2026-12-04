@@ -885,6 +885,174 @@ jobs:
           print('Installed guarded Update 020 local report PDF sharing with a narrowly scoped FileProvider.')
           PYREPORT020
 
+      - name: Install Update 023 widget, quick settings and voice drafts
+        shell: bash
+        run: |
+          python3 - <<'PYQUICK023'
+          """Install Update 023 Android launcher quick capture after the existing privacy overlay."""
+          from pathlib import Path
+          import base64
+          import hashlib
+          import json
+          import re
+          import xml.etree.ElementTree as ET
+
+          root=Path('android/app/src/main')
+          asset=Path('dist/assets/hisab-quick-023-native.json')
+          if not asset.is_file():
+              print('No Hisab Pro 023 device shortcuts; previous Android build behavior is unchanged.')
+              raise SystemExit(0)
+
+          files={
+              'HisabQuickCapture23.java':('java/com/hisabpro/finance/HisabQuickCapture23.java',None),
+              'hisab_quick_widget_023.xml':('res/layout/hisab_quick_widget_023.xml','LinearLayout'),
+              'hisab_quick_widget_info_023.xml':('res/xml/hisab_quick_widget_info_023.xml','appwidget-provider'),
+              'hisab_quick_bg_023.xml':('res/drawable/hisab_quick_bg_023.xml','shape'),
+              'hisab_quick_action_023.xml':('res/drawable/hisab_quick_action_023.xml','shape'),
+              'hisab_quick_icon_023.xml':('res/drawable/hisab_quick_icon_023.xml','vector'),
+              'hisab_quick_023_strings.xml':('res/values/hisab_quick_023_strings.xml','resources'),
+              'hisab_quick_023_strings_bn.xml':('res/values-bn/hisab_quick_023_strings.xml','resources'),
+              'hisab_quick_023_tile_api24.xml':('res/values-v24/hisab_quick_023_tile.xml','resources'),
+          }
+          if asset.stat().st_size>160_000:
+              raise SystemExit('Quick capture extension is oversized')
+          bundle=json.loads(asset.read_text(encoding='utf-8'))
+          if set(bundle)!={'type','files'} or bundle['type']!='hisab-pro-quick-023-v1':
+              raise SystemExit('Invalid native quick capture extension metadata')
+          if set(bundle['files'])!=set(files):
+              raise SystemExit('Invalid native quick capture file list')
+          payload={}
+          for name,(target,xml_tag) in files.items():
+              record=bundle['files'][name]
+              if set(record)!={'base64','sha256'}:
+                  raise SystemExit('Invalid native quick capture file metadata '+name)
+              raw=base64.b64decode(record['base64'],validate=True)
+              if len(raw)>29_000 or hashlib.sha256(raw).hexdigest()!=record['sha256']:
+                  raise SystemExit('Native quick capture checksum failed '+name)
+              if xml_tag is not None and ET.fromstring(raw).tag!=xml_tag:
+                  raise SystemExit('Unexpected XML root for '+name)
+              payload[target]=raw
+
+          pkg=root/'java/com/hisabpro/finance'
+          privacy=pkg/'HisabPrivacy15.java'
+          activity=pkg/'MainActivity.java'
+          if not privacy.is_file():
+              raise SystemExit('Install the existing Hisab Pro privacy overlay before native quick capture.')
+          ps=privacy.read_text(encoding='utf-8')
+          ps_old='private boolean canOpen()'
+          if ps.count(ps_old)!=1 or not all(x in ps for x in (
+                  'private void beginLock()','private void display(int which,String notice)',
+                  'private void queueAutomaticBiometric()')):
+              raise SystemExit('Existing native Hisab Pro privacy interface changed; cannot safely install quick capture.')
+          if 'boolean allowQuickCapture23()' not in ps:
+              idx=ps.index('    @JavascriptInterface public void openSettings()')
+              ps=ps[:idx]+'''    // Native-only entrypoints used by the Home widget and Quick Settings tile.
+              boolean allowQuickCapture23() { return canOpen(); }
+
+              void prepareQuickCapture23() {
+                  if(!destroyed&&configured()&&!locked){
+                      beginLock();
+                      display(LOCK,"");
+                      queueAutomaticBiometric();
+                  }
+              }
+
+          '''+ps[idx:]
+
+          js=activity.read_text(encoding='utf-8')
+          privacy_binding='webView.addJavascriptInterface(hisabPrivacy15, "HisabPrivacy15");'
+          if js.count(privacy_binding)!=1:
+              raise SystemExit('Cannot identify the guarded Android WebView in MainActivity.')
+          field='private HisabQuickCapture23 hisabQuick23;'
+          if field not in js:
+              js, count=re.subn(r'\bpublic\s+class\s+MainActivity\b[^{}]*\{',
+                                 lambda m:m[0]+'\n    '+field,js,count=1)
+              if count!=1:
+                  raise SystemExit('Cannot add the native quick capture field.')
+          binding='webView.addJavascriptInterface(hisabQuick23, "HisabQuickCapture23");'
+          if binding not in js:
+              i=js.index(privacy_binding)+len(privacy_binding)
+              js=js[:i]+'''\n        hisabQuick23 = new HisabQuickCapture23(this, hisabPrivacy15);
+                  webView.addJavascriptInterface(hisabQuick23, "HisabQuickCapture23");
+                  hisabQuick23.accept(getIntent());'''+js[i:]
+
+          if 'hisabQuick23.accept(' not in js.replace('hisabQuick23.accept(getIntent());',''):
+              pattern=r'\b(?:public|protected)\s+void\s+onNewIntent\s*\(\s*(?:android\.content\.)?Intent\s+([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\{'
+              found=re.search(pattern,js)
+              if found:
+                  i=found.end()
+                  js=js[:i]+'\n        if (hisabQuick23 != null) hisabQuick23.accept('+found.group(1)+');'+js[i:]
+              else:
+                  pos=js.rfind('}')
+                  if pos<0 or js[pos+1:].strip():
+                      raise SystemExit('Cannot attach the quick capture new-intent handler.')
+                  js=js[:pos]+'''\n    @Override protected void onNewIntent(android.content.Intent intent) {
+                  super.onNewIntent(intent);
+                  if (hisabQuick23 != null) hisabQuick23.accept(intent);
+              }
+          '''+js[pos:]
+          if 'hisabQuick23.onActivityResult(' not in js:
+              pattern=(r'\b(?:public|protected)\s+void\s+onActivityResult\s*\(\s*int\s+([A-Za-z_][A-Za-z0-9_]*)\s*,\s*int\s+'
+                       r'([A-Za-z_][A-Za-z0-9_]*)\s*,\s*(?:android\.content\.)?Intent\s+([A-Za-z_][A-Za-z0-9_]*)\s*\)\s*\{')
+              found=re.search(pattern,js)
+              if not found:
+                  raise SystemExit('Cannot attach the Android speech result without replacing another activity result handler.')
+              orig=found.groups()
+              at=found.end()
+              existing_super=re.match(r'\s*super\.onActivityResult\([^;]+\);',js[at:])
+              if existing_super:
+                  at+=existing_super.end()
+              js=js[:at]+'\n        if (hisabQuick23 != null && hisabQuick23.onActivityResult('+', '.join(orig)+')) return;'+js[at:]
+
+          ns='http://schemas.android.com/apk/res/android'
+          a=lambda key:'{'+ns+'}'+key
+          ET.register_namespace('android',ns)
+          manifest=root/'AndroidManifest.xml'
+          doc=ET.parse(manifest)
+          app=doc.getroot().find('application')
+          if app is None:
+              raise SystemExit('Android Application manifest is missing.')
+          prefix='com.hisabpro.finance.HisabQuickCapture23$'
+          def component(tag,name,identity):
+              found=next((item for item in app.findall(tag) if item.get(a('name'))==prefix+name),None)
+              if found is not None:
+                  if any(found.get(a(k))!=v for k,v in identity.items()):
+                      raise SystemExit('Conflicting shortcut manifest identity for '+name)
+                  return found
+              return ET.SubElement(app,tag,{a('name'):prefix+name,**{a(k):v for k,v in identity.items()}})
+          def action(node,name):
+              present=node.find('intent-filter')
+              if present is None:
+                  present=ET.SubElement(node,'intent-filter')
+              if not any(x.get(a('name'))==name for x in present.findall('action')):
+                  ET.SubElement(present,'action',{a('name'):name})
+          component('activity','CaptureActivity',{
+              'exported':'false','excludeFromRecents':'true','noHistory':'true','taskAffinity':'',
+              'theme':'@android:style/Theme.NoDisplay',
+          })
+          widget=component('receiver','Widget',{'exported':'false','label':'@string/hisab_quick_023_widget'})
+          action(widget,'android.appwidget.action.APPWIDGET_UPDATE')
+          if not any(x.get(a('name'))=='android.appwidget.provider' for x in widget.findall('meta-data')):
+              ET.SubElement(widget,'meta-data',{
+                  a('name'):'android.appwidget.provider',a('resource'):'@xml/hisab_quick_widget_info_023',
+              })
+          tile=component('service','QuickTile',{
+              'exported':'true','permission':'android.permission.BIND_QUICK_SETTINGS_TILE',
+              'label':'@string/hisab_quick_023_tile','icon':'@drawable/hisab_quick_icon_023',
+              'enabled':'@bool/hisab_quick_023_tile_enabled',
+          })
+          action(tile,'android.service.quicksettings.action.QS_TILE')
+
+          for target,raw in payload.items():
+              full=root/target
+              full.parent.mkdir(parents=True,exist_ok=True)
+              full.write_bytes(raw)
+          privacy.write_text(ps,encoding='utf-8')
+          activity.write_text(js,encoding='utf-8')
+          doc.write(manifest,encoding='utf-8',xml_declaration=True)
+          print('Installed guarded Hisab Pro 023 launcher widget, Quick Settings tile and opt-in voice draft handoff.')
+          PYQUICK023
+
       - name: Install Java 17
         uses: actions/setup-java@v6
         with:
